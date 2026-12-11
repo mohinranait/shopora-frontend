@@ -58,7 +58,7 @@ function ProductsPageSkeleton() {
 
 export default function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
       <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-slate-500">
         <Link href="/" className="transition hover:text-brand">
           Home

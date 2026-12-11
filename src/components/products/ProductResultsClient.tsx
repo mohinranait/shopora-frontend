@@ -9,7 +9,7 @@ import { useProductsQuery } from "./ProductsQueryProvider";
 export function ProductGridSkeleton({ count = PRODUCTS_PAGE_SIZE }: { count?: number }) {
   return (
     <div aria-busy="true" aria-label="Loading products">
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-5 md:grid-cols-3">
         {Array.from({ length: count }).map((_, i) => (
           <ProductCardSkeleton key={i} />
         ))}
@@ -90,7 +90,7 @@ export function Pagination({ page, totalPages }: { page: number; totalPages: num
     "inline-flex h-9 min-w-9 items-center justify-center rounded-xl border px-2.5 text-sm font-semibold transition disabled:pointer-events-none disabled:opacity-40";
 
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-center gap-1.5 pt-8">
+    <nav aria-label="Pagination" className="flex flex-wrap items-center justify-center gap-1.5 pt-8">
       <button
         type="button"
         onClick={() => update({ page: page - 1 })}

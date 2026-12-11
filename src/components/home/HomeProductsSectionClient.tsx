@@ -16,7 +16,7 @@ export interface HomeProductsSectionClientProps {
  */
 export function HomeProductsSectionSkeleton() {
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4">
       {/* Header Skeleton */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-4 mb-6">
         <div>
@@ -32,7 +32,7 @@ export function HomeProductsSectionSkeleton() {
       </div>
 
       {/* Grid Cards Skeleton */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5 lg:gap-6">
         {Array.from({ length: 8 }).map((_, i) => (
           <ProductCardSkeleton key={i} />
         ))}
@@ -116,7 +116,7 @@ export function HomeProductsSectionClient({ initialProducts = [] }: HomeProducts
   const isError = !hasServerProducts && isClientError && allProducts.length === 0;
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4">
       {/* Section Header with Dynamic Tab Switcher */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-4 mb-6">
         <div>
@@ -137,7 +137,7 @@ export function HomeProductsSectionClient({ initialProducts = [] }: HomeProducts
           <button
             type="button"
             onClick={() => setActiveTab("all")}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
               activeTab === "all"
                 ? "bg-brand-deep text-white shadow-2xs"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
@@ -158,7 +158,7 @@ export function HomeProductsSectionClient({ initialProducts = [] }: HomeProducts
           <button
             type="button"
             onClick={() => setActiveTab("hot")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === "hot"
                 ? "bg-brand-deep text-white shadow-2xs"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
@@ -180,7 +180,7 @@ export function HomeProductsSectionClient({ initialProducts = [] }: HomeProducts
           <button
             type="button"
             onClick={() => setActiveTab("new")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === "new"
                 ? "bg-brand-deep text-white shadow-2xs"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
@@ -203,7 +203,7 @@ export function HomeProductsSectionClient({ initialProducts = [] }: HomeProducts
 
       {/* Loading Skeleton Grid */}
       {isLoading && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5 lg:gap-6">
           {Array.from({ length: 8 }).map((_, i) => (
             <ProductCardSkeleton key={i} />
           ))}
@@ -248,7 +248,7 @@ export function HomeProductsSectionClient({ initialProducts = [] }: HomeProducts
 
       {/* Dynamic Product Cards Grid */}
       {!isLoading && !isError && filteredProducts.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5 lg:gap-6">
           {filteredProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
