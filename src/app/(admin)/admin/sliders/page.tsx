@@ -10,7 +10,6 @@ import {
   Trash2,
   Sparkles,
   Loader2,
-  X,
   Image as ImageIcon,
   Flame,
   CheckCircle2,
@@ -38,7 +37,7 @@ import {
   useDeleteSliderMutation,
 } from "@/redux";
 import { getApiErrorMessage } from "@/services/api";
-import { ISliderItem, SliderType, ImageValue } from "@/types";
+import { ISliderItem, SliderType, ImageValue, SLIDER_TEXT_LIMITS } from "@/types";
 import { toast } from "sonner";
 import { ImageUploadField } from "@/components/media/ImageUploadField";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -50,6 +49,11 @@ const GRADIENT_PRESETS = [
   { label: "Sunset Amber", value: "from-amber-600 via-orange-600 to-red-800" },
   { label: "Midnight Dark", value: "from-slate-900 via-indigo-950 to-slate-950" },
 ];
+
+function resolveSliderPreviewImage(slider: ISliderItem): string {
+  const imgUrl = typeof slider.image === "string" ? slider.image : slider.image?.media?.url;
+  return imgUrl || slider.useMedia?.media?.url || slider.imageUrl || "";
+}
 
 export default function AdminSlidersPage() {
   const { data: sliders = [], isLoading: loading, isFetching, refetch } = useGetSlidersQuery(true);
@@ -115,7 +119,7 @@ export default function AdminSlidersPage() {
     setFormDisplayOrder(slider.displayOrder);
     setFormIsActive(slider.isActive);
 
-    const imageUrl = (slider.image as any)?.media?.url || slider.useMedia?.media?.url || slider.imageUrl || (typeof slider.image === "string" ? slider.image : "");
+    const imageUrl = resolveSliderPreviewImage(slider);
     if (imageUrl) {
       setFormImage({
         url: imageUrl,
@@ -148,15 +152,15 @@ export default function AdminSlidersPage() {
       setFormSubmitting(true);
       const payload = {
         type: formType,
-        title: formTitle.trim() || undefined,
-        subtitle: formSubtitle.trim() || undefined,
-        description: formDescription.trim() || undefined,
-        badgeText: formBadgeText.trim() || undefined,
+        title: formTitle.trim().slice(0, SLIDER_TEXT_LIMITS.title) || undefined,
+        subtitle: formSubtitle.trim().slice(0, SLIDER_TEXT_LIMITS.subtitle) || undefined,
+        description: formDescription.trim().slice(0, SLIDER_TEXT_LIMITS.description) || undefined,
+        badgeText: formBadgeText.trim().slice(0, SLIDER_TEXT_LIMITS.badgeText) || undefined,
         imageUrl: formImage?.url || undefined,
         imageId: formImage?.useMediaId ?? null,
         useMediaId: formImage?.useMediaId ?? null,
         linkUrl: formLinkUrl.trim() || "/products",
-        buttonText: formButtonText.trim() || "Shop Now",
+        buttonText: formButtonText.trim().slice(0, SLIDER_TEXT_LIMITS.buttonText) || "Shop Now",
         bgGradient: formType === "CONTENT_ONLY" ? formBgGradient : undefined,
         bgColor: formType === "CONTENT_ONLY" ? formBgColor : undefined,
         displayOrder: Number(formDisplayOrder) || 0,
@@ -378,7 +382,7 @@ export default function AdminSlidersPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredSliders.map((slider) => {
-            const displayImg = (slider.image as any)?.media?.url || slider.useMedia?.media?.url || slider.imageUrl || (typeof slider.image === "string" ? slider.image : null);
+            const displayImg = resolveSliderPreviewImage(slider) || null;
 
             return (
               <div
@@ -612,13 +616,19 @@ export default function AdminSlidersPage() {
 
             {/* Title Input */}
             <div className="space-y-1.5">
-              <Label htmlFor="slide-title">
-                {formType === "IMAGE_ONLY" ? "Slide Title / Identifier" : "Slide Headline"}{" "}
-                {formType !== "IMAGE_ONLY" && <span className="text-rose-500">*</span>}
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="slide-title">
+                  {formType === "IMAGE_ONLY" ? "Slide Title / Identifier" : "Slide Headline"}{" "}
+                  {formType !== "IMAGE_ONLY" && <span className="text-rose-500">*</span>}
+                </Label>
+                <span className="text-[11px] font-mono text-muted-foreground">
+                  {formTitle.length}/{SLIDER_TEXT_LIMITS.title}
+                </span>
+              </div>
               <Input
                 id="slide-title"
                 type="text"
+                maxLength={SLIDER_TEXT_LIMITS.title}
                 required={formType !== "IMAGE_ONLY"}
                 placeholder={
                   formType === "IMAGE_ONLY"
@@ -648,21 +658,33 @@ export default function AdminSlidersPage() {
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="slide-badge">Promo Badge Text (Optional)</Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="slide-badge">Promo Badge Text (Optional)</Label>
+                      <span className="text-[11px] font-mono text-muted-foreground">
+                        {formBadgeText.length}/{SLIDER_TEXT_LIMITS.badgeText}
+                      </span>
+                    </div>
                     <Input
                       id="slide-badge"
                       type="text"
-                      placeholder="e.g. ✨ New Arrival • 2026 or 🔥 30% OFF"
+                      maxLength={SLIDER_TEXT_LIMITS.badgeText}
+                      placeholder="e.g. ✨ New Arrival • 2026"
                       value={formBadgeText}
                       onChange={(e) => setFormBadgeText(e.target.value)}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="slide-cta">CTA Button Label</Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="slide-cta">CTA Button Label</Label>
+                      <span className="text-[11px] font-mono text-muted-foreground">
+                        {formButtonText.length}/{SLIDER_TEXT_LIMITS.buttonText}
+                      </span>
+                    </div>
                     <Input
                       id="slide-cta"
                       type="text"
+                      maxLength={SLIDER_TEXT_LIMITS.buttonText}
                       placeholder="e.g. Shop Now or Explore"
                       value={formButtonText}
                       onChange={(e) => setFormButtonText(e.target.value)}
@@ -671,10 +693,16 @@ export default function AdminSlidersPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="slide-sub">Subtitle / Brief Copy</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="slide-sub">Subtitle / Brief Copy</Label>
+                    <span className="text-[11px] font-mono text-muted-foreground">
+                      {formSubtitle.length}/{SLIDER_TEXT_LIMITS.subtitle}
+                    </span>
+                  </div>
                   <Textarea
                     id="slide-sub"
                     rows={2}
+                    maxLength={SLIDER_TEXT_LIMITS.subtitle}
                     placeholder="Catchy secondary line that elaborates on the headline..."
                     value={formSubtitle}
                     onChange={(e) => setFormSubtitle(e.target.value)}
@@ -683,10 +711,16 @@ export default function AdminSlidersPage() {
 
                 {formType === "CONTENT_ONLY" && (
                   <div className="space-y-1.5">
-                    <Label htmlFor="slide-desc">Voucher Code / Additional Description</Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="slide-desc">Voucher Code / Additional Description</Label>
+                      <span className="text-[11px] font-mono text-muted-foreground">
+                        {formDescription.length}/{SLIDER_TEXT_LIMITS.description}
+                      </span>
+                    </div>
                     <Input
                       id="slide-desc"
                       type="text"
+                      maxLength={SLIDER_TEXT_LIMITS.description}
                       placeholder="e.g. Use code 'SHOPORA2026' for instant ৳500 discount"
                       value={formDescription}
                       onChange={(e) => setFormDescription(e.target.value)}

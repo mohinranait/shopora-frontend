@@ -2,8 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { Plus, ShoppingBag, Sparkles, Check, CheckCircle2 } from "lucide-react";
+import { Plus, ShoppingBag, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useGetProductBundleQuery, useAppDispatch, addToCart, openCartDrawer } from "@/redux";
@@ -50,6 +49,9 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
   const finalPrice = rawSubtotal - bundleSavings;
 
   const handleAddBundleToCart = () => {
+    const getThumbUrl = (img: typeof mainProduct.mainImage) =>
+      (typeof img === "string" ? img : img?.media?.url) || "";
+
     // 1. Add Main Product
     dispatch(
       addToCart({
@@ -61,7 +63,7 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
           id: mainProduct.id,
           name: mainProduct.name,
           slug: mainProduct.slug,
-          mainImage: (mainProduct.mainImage as any)?.media?.url || (typeof mainProduct.mainImage === "string" ? mainProduct.mainImage : "") || "",
+          mainImage: getThumbUrl(mainProduct.mainImage),
           basePrice: mainProduct.basePrice,
           stock: mainProduct.stock,
         },
@@ -80,7 +82,7 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
             id: companion.id,
             name: companion.name,
             slug: companion.slug,
-            mainImage: (companion.mainImage as any)?.media?.url || (typeof companion.mainImage === "string" ? companion.mainImage : "") || "",
+            mainImage: getThumbUrl(companion.mainImage),
             basePrice: companion.basePrice,
             stock: companion.stock,
           },
@@ -95,22 +97,19 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
   };
 
   return (
-    <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/40 via-white to-sky-50/40 p-5 sm:p-7 shadow-sm">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+    <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-4 sm:p-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="p-1 rounded-lg bg-indigo-600 text-white">
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
               Frequently Bought Together
             </h3>
-            <Badge variant="outline" className="border-indigo-500/40 bg-indigo-100/60 text-indigo-700 text-[10px] font-bold">
+            <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
               Save {bundleDiscountPercent}% Off
             </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Buy these complementary products together and enjoy an instant 5% bundle discount.
+            Buy these complementary products together and enjoy an instant {bundleDiscountPercent}% bundle discount.
           </p>
         </div>
       </div>
@@ -120,7 +119,7 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           {/* Main Product Thumbnail */}
           <div className="flex flex-col items-center">
-            <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl bg-white border-2 border-indigo-500/30 p-2 shadow-xs relative overflow-hidden flex items-center justify-center">
+            <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-md bg-white border border-slate-300 p-2 relative overflow-hidden flex items-center justify-center">
               {(typeof mainProduct.mainImage === "string" ? mainProduct.mainImage : mainProduct.mainImage?.media?.url) ? (
                 <Image
                   src={typeof mainProduct.mainImage === "string" ? mainProduct.mainImage : mainProduct.mainImage?.media?.url || ""}
@@ -132,11 +131,11 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
               ) : (
                 <div className="text-[10px] text-slate-400">Main</div>
               )}
-              <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-slate-900/80 text-[9px] text-white font-bold">
+              <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-900/80 text-[9px] text-white font-semibold">
                 Main
               </span>
             </div>
-            <span className="text-[11px] font-bold text-slate-800 mt-1.5 max-w-[90px] truncate text-center">
+            <span className="text-[11px] font-bold text-slate-800 mt-1.5 max-w-22.5 truncate text-center">
               {formatTaka(mainProduct.basePrice)}
             </span>
           </div>
@@ -147,19 +146,19 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
 
             return (
               <React.Fragment key={companion.id}>
-                <div className="h-7 w-7 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-sm shrink-0">
-                  <Plus className="h-4 w-4" />
+                <div className="h-6 w-6 rounded-full border border-slate-200 bg-white text-slate-500 flex items-center justify-center font-semibold text-sm shrink-0">
+                  <Plus className="h-3.5 w-3.5" />
                 </div>
 
                 <div
                   onClick={() => toggleCompanion(companion.id)}
                   className={`flex flex-col items-center cursor-pointer transition-opacity ${
-                    isSelected ? "opacity-100" : "opacity-40"
+                    isSelected ? "opacity-100" : "opacity-45"
                   }`}
                 >
                   <div
-                    className={`h-20 w-20 sm:h-24 sm:w-24 rounded-2xl bg-white border-2 p-2 shadow-xs relative overflow-hidden flex items-center justify-center transition-all ${
-                      isSelected ? "border-brand" : "border-slate-200"
+                    className={`h-20 w-20 sm:h-24 sm:w-24 rounded-md bg-white border p-2 relative overflow-hidden flex items-center justify-center transition-colors ${
+                      isSelected ? "border-brand-deep" : "border-slate-200"
                     }`}
                   >
                     {Boolean(typeof companion.mainImage === "string" ? companion.mainImage : companion.mainImage?.media?.url) && (
@@ -172,14 +171,14 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
                       />
                     )}
                     <div
-                      className={`absolute top-1 right-1 h-5 w-5 rounded-md flex items-center justify-center text-[10px] ${
-                        isSelected ? "bg-brand text-white" : "bg-slate-200 text-slate-600"
+                      className={`absolute top-1 right-1 h-5 w-5 rounded flex items-center justify-center text-[10px] ${
+                        isSelected ? "bg-brand-deep text-white" : "bg-slate-200 text-slate-600"
                       }`}
                     >
-                      {isSelected ? <Check className="h-3 w-3 stroke-[3]" /> : null}
+                      {isSelected ? <Check className="h-3 w-3 stroke-3" /> : null}
                     </div>
                   </div>
-                  <span className="text-[11px] font-bold text-slate-800 mt-1.5 max-w-[90px] truncate text-center">
+                  <span className="text-[11px] font-bold text-slate-800 mt-1.5 max-w-22.5 truncate text-center">
                     {formatTaka(companion.basePrice)}
                   </span>
                 </div>
@@ -189,11 +188,11 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
         </div>
 
         {/* Pricing Box & Bundle Button */}
-        <div className="w-full lg:w-auto p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-start justify-between gap-4 min-w-[240px]">
+        <div className="w-full lg:w-auto p-4 rounded-md bg-white border border-slate-200 flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-start justify-between gap-4 min-w-60">
           <div>
             <div className="text-xs text-slate-500 font-medium">Bundle Price:</div>
             <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-black text-brand-deep">
+              <span className="text-2xl font-extrabold text-brand-deep">
                 {formatTaka(finalPrice)}
               </span>
               {hasBundleDiscount && bundleSavings > 0 && (
@@ -204,7 +203,7 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
             </div>
 
             {hasBundleDiscount && bundleSavings > 0 && (
-              <div className="text-[11px] font-bold text-emerald-600 mt-1">
+              <div className="text-[11px] font-semibold text-emerald-700 mt-1">
                 Save {formatTaka(bundleSavings)} ({bundleDiscountPercent}% off)
               </div>
             )}
@@ -215,7 +214,7 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
             onClick={handleAddBundleToCart}
             variant="brand"
             size="sm"
-            className="w-full sm:w-auto lg:w-full gap-2 text-xs font-bold py-2.5 h-10 shadow-xs"
+            className="w-full sm:w-auto lg:w-full gap-2 rounded-md text-xs font-semibold py-2.5 h-10"
           >
             <ShoppingBag className="h-4 w-4" />
             Add Bundle to Cart

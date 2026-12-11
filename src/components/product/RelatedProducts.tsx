@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { IProductItem } from "@/types";
 
@@ -22,15 +22,14 @@ export function RelatedProducts({
   }
 
   return (
-    <section className="space-y-6 pt-4">
+    <section className="space-y-5 pt-4">
       {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 border-b border-slate-200 pb-3.5">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand mb-1">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Similar Recommendations</span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Similar Recommendations
+          </span>
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mt-0.5">
             Related Products You May Like
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
@@ -50,7 +49,7 @@ export function RelatedProducts({
       </div>
 
       {/* Grid of Related Products */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5 lg:gap-6">
         {products.slice(0, 4).map((p) => (
           <ProductCard key={p.id} product={p} />
         ))}

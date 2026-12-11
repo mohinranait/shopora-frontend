@@ -47,19 +47,23 @@ export function ProductDetailsView({
   const isOutOfStock = (activeVariant ? activeVariant.stock : product.stock) <= 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-12">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 pb-24 sm:py-8 sm:pb-12 space-y-8 sm:space-y-10">
       {/* Top 2-Column Product Showcase (Gallery + Details) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
         {/* Left Column: Gallery (5 cols on lg) */}
         <div className="lg:col-span-6 xl:col-span-5 max-w-lg lg:max-w-max lg:sticky top-24">
           <ProductGallery
             product={product}
-            selectedVariantImage={(activeVariant?.image as any)?.media?.url || (typeof activeVariant?.image === "string" ? activeVariant.image : null)}
+            selectedVariantImage={
+              typeof activeVariant?.image === "string"
+                ? activeVariant.image
+                : activeVariant?.image?.media?.url ?? null
+            }
           />
         </div>
 
         {/* Right Column: Information, Variant Options, Purchase Actions (7 cols on lg) */}
-        <div className="lg:col-span-6 xl:col-span-7">
+        <div className="lg:col-span-6 xl:col-span-7 min-w-0">
           <ProductInfo
             product={product}
             activeVariant={activeVariant}
@@ -88,15 +92,15 @@ export function ProductDetailsView({
       />
 
       {/* Mobile Floating Sticky Checkout Bar */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg flex items-center justify-between gap-3">
-        <div>
-          <span className="text-xs text-slate-500 font-medium">Total Price:</span>
-          <div className="text-lg font-black text-brand-deep">
+      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 px-3 py-2.5 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span className="text-[11px] text-slate-500 font-medium block leading-none">Total Price</span>
+          <div className="text-base font-extrabold text-brand-deep mt-0.5">
             {formatTaka(currentPrice)}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             disabled={isOutOfStock}
@@ -104,9 +108,9 @@ export function ProductDetailsView({
               if (isOutOfStock) return;
               toast.success(`Added ${product.name} to cart!`);
             }}
-            className="flex items-center gap-1.5 rounded-xl bg-brand text-white px-4 py-2.5 text-xs font-bold shadow-sm disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-md border border-slate-300 bg-white text-slate-800 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50"
           >
-            <ShoppingBag className="h-4 w-4" />
+            <ShoppingBag className="h-3.5 w-3.5" />
             <span>Add</span>
           </button>
 
@@ -117,9 +121,9 @@ export function ProductDetailsView({
               if (isOutOfStock) return;
               toast.success(`Proceeding to checkout`);
             }}
-            className="flex items-center gap-1.5 rounded-xl bg-brand-deep text-white px-4 py-2.5 text-xs font-bold shadow-sm disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-md bg-brand-deep text-white px-4 py-2 text-xs font-semibold hover:bg-brand disabled:opacity-50"
           >
-            <Zap className="h-4 w-4 text-amber-400 fill-amber-400" />
+            <Zap className="h-3.5 w-3.5" />
             <span>Buy Now</span>
           </button>
         </div>

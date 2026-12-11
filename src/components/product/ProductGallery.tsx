@@ -3,11 +3,17 @@
 import React, { useState, useMemo } from "react";
 import { Heart, Share2, ZoomIn, Check, Truck, Flame } from "lucide-react";
 import { toast } from "sonner";
-import { IProductItem } from "@/types";
+import { IProductItem, IUseMediaItem } from "@/types";
 
 interface ProductGalleryProps {
   product: IProductItem;
   selectedVariantImage?: string | null;
+}
+
+function resolveMediaUrl(val: string | IUseMediaItem | null | undefined): string | null {
+  if (!val) return null;
+  if (typeof val === "string") return val;
+  return val.media?.url ?? null;
 }
 
 export function ProductGallery({ product, selectedVariantImage }: ProductGalleryProps) {
@@ -15,16 +21,14 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
   const allImages = useMemo(() => {
     const list: string[] = [];
 
-    const mainUrl = (product.mainImage as any)?.media?.url || (typeof product.mainImage === "string" ? product.mainImage : null) || (product as any).mainImageUseMedia?.media?.url;
+    const mainUrl = resolveMediaUrl(product.mainImage);
     if (mainUrl) {
       list.push(mainUrl);
-    } else if ("image" in product && typeof (product as any).image === "string" && (product as any).image) {
-      list.push((product as any).image);
     }
 
     if (product.images && Array.isArray(product.images)) {
-      product.images.forEach((img: any) => {
-        const u = img.image?.media?.url || img.useMedia?.media?.url || img.url;
+      product.images.forEach((img) => {
+        const u = resolveMediaUrl(img.image) || img.url;
         if (u && !list.includes(u)) {
           list.push(u);
         }
@@ -32,8 +36,8 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
     }
 
     if (product.variants && Array.isArray(product.variants)) {
-      product.variants.forEach((v: any) => {
-        const u = v.image?.media?.url || (typeof v.image === "string" ? v.image : null) || v.useMedia?.media?.url;
+      product.variants.forEach((v) => {
+        const u = resolveMediaUrl(v.image);
         if (u && !list.includes(u)) {
           list.push(u);
         }
@@ -100,35 +104,35 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
       : null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {/* Main Showcase Image Container */}
       <div
-        className="group relative aspect-square w-full rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:p-6 flex items-center justify-center overflow-hidden cursor-crosshair select-none shadow-xs"
+        className="group relative aspect-square w-full rounded-lg border border-slate-200 bg-white p-3 sm:p-5 flex items-center justify-center overflow-hidden cursor-crosshair select-none"
         onMouseEnter={() => setIsZoomed(true)}
         onMouseLeave={() => setIsZoomed(false)}
         onMouseMove={handleMouseMove}
       >
         {/* Floating Badges */}
-        <div className="absolute left-3.5 top-3.5 z-20 flex flex-col gap-1.5 pointer-events-none">
+        <div className="absolute left-3 top-3 z-20 flex flex-col gap-1.5 pointer-events-none">
           {discountPercent && discountPercent > 0 && (
-            <span className="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-black uppercase tracking-wider text-white shadow-sm">
+            <span className="rounded bg-rose-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
               -{discountPercent}% OFF
             </span>
           )}
           {product.isTrending && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-sm">
+            <span className="inline-flex items-center gap-1 rounded bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
               <Flame className="h-3 w-3 fill-white" /> HOT
             </span>
           )}
           {product.isFreeShipping && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+            <span className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">
               <Truck className="h-3 w-3" /> Free Shipping
             </span>
           )}
         </div>
 
         {/* Floating Action Buttons */}
-        <div className="absolute right-3.5 top-3.5 z-20 flex flex-col gap-2">
+        <div className="absolute right-3 top-3 z-20 flex flex-col gap-2">
           {/* Wishlist Toggle */}
           <button
             type="button"
@@ -141,15 +145,15 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
                   : "Saved to your wishlist!"
               );
             }}
-            className={`flex h-9 w-9 items-center justify-center rounded-full bg-white/95 backdrop-blur-xs border border-slate-200 shadow-sm transition hover:scale-110 active:scale-95 cursor-pointer ${
+            className={`flex h-8 w-8 items-center justify-center rounded-md bg-white border border-slate-200 transition active:scale-95 cursor-pointer ${
               isWishlisted
-                ? "text-rose-500 border-rose-200"
-                : "text-slate-500 hover:text-rose-500"
+                ? "text-rose-500 border-rose-200 bg-rose-50"
+                : "text-slate-500 hover:text-rose-500 hover:border-slate-300"
             }`}
             title={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
             aria-label="Wishlist"
           >
-            <Heart className={`h-4.5 w-4.5 ${isWishlisted ? "fill-rose-500" : ""}`} />
+            <Heart className={`h-4 w-4 ${isWishlisted ? "fill-rose-500" : ""}`} />
           </button>
 
           {/* Share Product */}
@@ -159,14 +163,14 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
               e.stopPropagation();
               handleShare();
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 backdrop-blur-xs border border-slate-200 shadow-sm transition hover:scale-110 active:scale-95 text-slate-500 hover:text-brand cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-md bg-white border border-slate-200 transition active:scale-95 text-slate-500 hover:text-brand hover:border-slate-300 cursor-pointer"
             title="Share product link"
             aria-label="Share"
           >
             {isCopied ? (
-              <Check className="h-4.5 w-4.5 text-emerald-600" />
+              <Check className="h-4 w-4 text-emerald-600" />
             ) : (
-              <Share2 className="h-4.5 w-4.5" />
+              <Share2 className="h-4 w-4" />
             )}
           </button>
         </div>
@@ -191,7 +195,7 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
         </div>
 
         {/* Hover Zoom Hint */}
-        <div className="absolute bottom-3 right-3 z-10 hidden sm:flex items-center gap-1 text-[11px] font-medium text-slate-500 bg-white/80 backdrop-blur-xs px-2 py-1 rounded-md border border-slate-200 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="absolute bottom-2.5 right-2.5 z-10 hidden sm:flex items-center gap-1 text-[11px] font-medium text-slate-500 bg-white px-2 py-1 rounded border border-slate-200 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
           <ZoomIn className="h-3 w-3" />
           <span>Hover to zoom</span>
         </div>
@@ -199,7 +203,7 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
 
       {/* Thumbnails Gallery Strip */}
       {allImages.length > 1 && (
-        <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-thin">
+        <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scrollbar-thin">
           {allImages.map((img, index) => {
             const isActive = img === currentImage;
             return (
@@ -207,10 +211,10 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
                 key={`${img}-${index}`}
                 type="button"
                 onClick={() => setActiveImageOverride(img)}
-                className={`relative h-18 w-18 sm:h-20 sm:w-20 shrink-0 rounded-xl border bg-white p-1.5 transition-all cursor-pointer overflow-hidden ${
+                className={`relative h-16 w-16 sm:h-18 sm:w-18 shrink-0 rounded-md border-2 bg-white p-1 transition-colors cursor-pointer overflow-hidden ${
                   isActive
-                    ? "border-brand ring-2 ring-brand/40 shadow-xs"
-                    : "border-slate-200 opacity-75 hover:opacity-100 hover:border-slate-400"
+                    ? "border-brand-deep"
+                    : "border-slate-200 opacity-75 hover:opacity-100 hover:border-slate-300"
                 }`}
               >
                 <img

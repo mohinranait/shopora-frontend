@@ -64,7 +64,7 @@ export function ProductDetailsSkeleton() {
       {/* Related Products Skeleton */}
       <div className="space-y-4 pt-4">
         <div className="h-6 w-48 bg-slate-200 rounded" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-5 lg:gap-6">
           {[1, 2, 3, 4].map((i) => (
             <ProductCardSkeleton key={i} />
           ))}

@@ -2,6 +2,27 @@ import { IUseMediaItem } from "./media.type";
 
 export type SliderType = "IMAGE_ONLY" | "IMAGE_BG_CONTENT" | "CONTENT_ONLY";
 
+export const SLIDER_TEXT_LIMITS = {
+  badgeText: 30,
+  title: 55,
+  subtitle: 110,
+  description: 120,
+  buttonText: 22,
+} as const;
+
+/**
+ * Clamp slider text to a fixed character budget so long CMS strings cannot overflow mobile slides.
+ */
+export function truncateSliderText(
+  value: string | null | undefined,
+  maxLength: number
+): string {
+  const trimmed = value?.trim();
+  if (!trimmed) return "";
+  if (trimmed.length <= maxLength) return trimmed;
+  return `${trimmed.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
 export interface ISliderItem {
   id: string;
   type: SliderType;

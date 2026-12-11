@@ -6,7 +6,7 @@ import {
   CheckCircle2,
   MessageSquarePlus,
   Send,
-  Sparkles,
+  ListChecks,
   Info,
   Video,
   ThumbsUp,
@@ -71,6 +71,18 @@ export function ProductDetailsTabs({
           currentSellerId === product.sellerId))
   );
 
+  const extractApiError = (err: unknown, fallback: string) => {
+    if (
+      err &&
+      typeof err === "object" &&
+      "data" in err &&
+      (err as { data?: { message?: string } }).data?.message
+    ) {
+      return (err as { data: { message: string } }).data.message;
+    }
+    return fallback;
+  };
+
   const handleAskQuestionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAuthenticated) {
@@ -90,8 +102,8 @@ export function ProductDetailsTabs({
       toast.success("Question submitted successfully! Verified merchants will respond shortly.");
       setNewQuestionText("");
       refetchQuestions();
-    } catch (err: any) {
-      toast.error(err?.data?.message || "Failed to submit question. Please login first.");
+    } catch (err: unknown) {
+      toast.error(extractApiError(err, "Failed to submit question. Please login first."));
     }
   };
 
@@ -111,8 +123,8 @@ export function ProductDetailsTabs({
       setAnsweringQuestionId(null);
       setAnswerText("");
       refetchQuestions();
-    } catch (err: any) {
-      toast.error(err?.data?.message || "Failed to publish answer.");
+    } catch (err: unknown) {
+      toast.error(extractApiError(err, "Failed to publish answer."));
     }
   };
 
@@ -167,15 +179,15 @@ export function ProductDetailsTabs({
   });
 
   return (
-    <div ref={tabRef} className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+    <div ref={tabRef} className="rounded-lg border border-slate-200 bg-white overflow-hidden">
       {/* Tabs Header Navigation */}
       <div className="flex border-b border-slate-200 bg-slate-50/70 overflow-x-auto scrollbar-none">
         <button
           type="button"
           onClick={() => setActiveTab("description")}
-          className={`flex items-center gap-2 py-4 px-6 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 py-3.5 px-4 sm:px-6 text-xs sm:text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
             activeTab === "description"
-              ? "border-brand text-brand-deep bg-white shadow-2xs"
+              ? "border-brand-deep text-brand-deep bg-white"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
           }`}
         >
@@ -186,22 +198,22 @@ export function ProductDetailsTabs({
         <button
           type="button"
           onClick={() => setActiveTab("specifications")}
-          className={`flex items-center gap-2 py-4 px-6 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 py-3.5 px-4 sm:px-6 text-xs sm:text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
             activeTab === "specifications"
-              ? "border-brand text-brand-deep bg-white shadow-2xs"
+              ? "border-brand-deep text-brand-deep bg-white"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
           }`}
         >
-          <Sparkles className="h-4 w-4" />
+          <ListChecks className="h-4 w-4" />
           <span>Specifications</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("reviews")}
-          className={`flex items-center gap-2 py-4 px-6 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 py-3.5 px-4 sm:px-6 text-xs sm:text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
             activeTab === "reviews"
-              ? "border-brand text-brand-deep bg-white shadow-2xs"
+              ? "border-brand-deep text-brand-deep bg-white"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
           }`}
         >
@@ -212,26 +224,26 @@ export function ProductDetailsTabs({
         <button
           type="button"
           onClick={() => setActiveTab("qa")}
-          className={`flex items-center gap-2 py-4 px-6 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+          className={`flex items-center gap-2 py-3.5 px-4 sm:px-6 text-xs sm:text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
             activeTab === "qa"
-              ? "border-brand text-brand-deep bg-white shadow-2xs"
+              ? "border-brand-deep text-brand-deep bg-white"
               : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
           }`}
         >
-          <HelpCircle className="h-4 w-4 text-brand" />
+          <HelpCircle className="h-4 w-4 text-slate-500" />
           <span>Questions & Answers ({questions.length})</span>
         </button>
       </div>
 
       {/* Tab Panels */}
-      <div className="p-6 sm:p-8">
+      <div className="p-4 sm:p-7">
         {/* 1. Description Tab */}
         {activeTab === "description" && (
           <div className="space-y-6 max-w-4xl">
             {/* Short highlight banner */}
             {product.shortDescription && (
-              <div className="rounded-xl bg-sky-50/70 p-4 border border-sky-100 text-slate-700 text-sm leading-relaxed">
-                <span className="font-bold text-brand-deep">Key Highlight: </span>
+              <div className="rounded-r-md border-l-2 border-brand-deep bg-slate-50 px-4 py-3 text-slate-700 text-sm leading-relaxed">
+                <span className="font-semibold text-slate-900">Key Highlight: </span>
                 {product.shortDescription}
               </div>
             )}
@@ -246,10 +258,10 @@ export function ProductDetailsTabs({
             {product.videoUrl && (
               <div className="pt-4 border-t border-slate-100 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <Video className="h-5 w-5 text-rose-600" />
+                  <Video className="h-4.5 w-4.5 text-rose-600" />
                   <span>Product Video Demo</span>
                 </div>
-                <div className="relative aspect-video max-w-2xl rounded-2xl overflow-hidden border border-slate-200 bg-slate-950">
+                <div className="relative aspect-video max-w-2xl rounded-lg overflow-hidden border border-slate-200 bg-slate-950">
                   <iframe
                     src={product.videoUrl.replace("watch?v=", "embed/")}
                     title="Product Video Demo"
@@ -264,13 +276,13 @@ export function ProductDetailsTabs({
             {/* Tags Pills */}
             {product.tags && product.tags.length > 0 && (
               <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   Keywords:
                 </span>
                 {product.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600"
+                    className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600"
                   >
                     #{tag}
                   </span>
@@ -284,7 +296,7 @@ export function ProductDetailsTabs({
         {activeTab === "specifications" && (
           <div className="max-w-3xl space-y-4">
             <h3 className="text-base font-bold text-slate-900">Technical Specifications</h3>
-            <div className="rounded-xl border border-slate-200 overflow-hidden">
+            <div className="rounded-md border border-slate-200 overflow-hidden">
               <table className="min-w-full divide-y divide-slate-200 text-sm">
                 <tbody className="divide-y divide-slate-200">
                   <tr className="bg-slate-50/50">
@@ -351,19 +363,19 @@ export function ProductDetailsTabs({
 
         {/* 3. Customer Reviews Tab */}
         {activeTab === "reviews" && (
-          <div className="space-y-8 max-w-4xl">
+          <div className="space-y-6 max-w-4xl">
             {/* Reviews Summary Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-6 rounded-2xl bg-slate-50/80 border border-slate-200">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-5 rounded-lg bg-slate-50/70 border border-slate-200">
               {/* Left Score Column */}
               <div className="md:col-span-5 flex flex-col items-center justify-center text-center sm:border-r border-slate-200 sm:pr-6">
-                <span className="text-5xl font-black text-slate-900 tracking-tight">
+                <span className="text-4xl font-extrabold text-slate-900 tracking-tight">
                   {product.ratingAverage || 5.0}
                 </span>
                 <div className="flex items-center gap-1 my-2 text-amber-400">
                   {[1, 2, 3, 4, 5].map((i) => (
                     <Star
                       key={i}
-                      className={`h-5 w-5 ${
+                      className={`h-4.5 w-4.5 ${
                         i <= Math.round(product.ratingAverage || 5.0)
                           ? "fill-amber-400 text-amber-400"
                           : "text-slate-300"
@@ -371,14 +383,14 @@ export function ProductDetailsTabs({
                     />
                   ))}
                 </div>
-                <p className="text-xs font-semibold text-slate-500">
+                <p className="text-xs font-medium text-slate-500">
                   Based on {reviews.length} authentic customer ratings
                 </p>
 
                 <button
                   type="button"
                   onClick={() => setShowReviewForm(!showReviewForm)}
-                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-deep px-5 py-2.5 text-xs font-bold text-white hover:bg-brand transition shadow-sm cursor-pointer"
+                  className="mt-4 inline-flex items-center gap-2 rounded-md bg-brand-deep px-4 py-2 text-xs font-semibold text-white hover:bg-brand transition cursor-pointer"
                 >
                   <MessageSquarePlus className="h-4 w-4" />
                   <span>{showReviewForm ? "Close Form" : "Write a Customer Review"}</span>
@@ -410,7 +422,7 @@ export function ProductDetailsTabs({
             {showReviewForm && (
               <form
                 onSubmit={handleSubmitReview}
-                className="rounded-2xl border border-brand/30 bg-sky-50/40 p-6 space-y-4 animate-fadeIn"
+                className="rounded-lg border border-slate-300 bg-slate-50/60 p-5 space-y-4 animate-fadeIn"
               >
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-slate-900">Write Your Feedback</h4>
@@ -430,10 +442,10 @@ export function ProductDetailsTabs({
                         onMouseEnter={() => setHoverRating(star)}
                         onMouseLeave={() => setHoverRating(0)}
                         onClick={() => setRating(star)}
-                        className="p-1 text-amber-400 hover:scale-125 transition cursor-pointer"
+                        className="p-1 text-amber-400 hover:scale-110 transition cursor-pointer"
                       >
                         <Star
-                          className={`h-6 w-6 ${
+                          className={`h-5 w-5 ${
                             star <= (hoverRating || rating)
                               ? "fill-amber-400 text-amber-400"
                               : "text-slate-300"
@@ -457,7 +469,7 @@ export function ProductDetailsTabs({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Excellent build quality, highly satisfied!"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-brand focus:ring-1 focus:ring-brand outline-none"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-brand-deep outline-none"
                   />
                 </div>
 
@@ -472,7 +484,7 @@ export function ProductDetailsTabs({
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder="Share your experience regarding performance, packaging, delivery, and overall satisfaction..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-brand focus:ring-1 focus:ring-brand outline-none"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-brand-deep outline-none"
                   />
                 </div>
 
@@ -480,14 +492,14 @@ export function ProductDetailsTabs({
                   <button
                     type="button"
                     onClick={() => setShowReviewForm(false)}
-                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    className="rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingReview}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-deep px-5 py-2 text-xs font-bold text-white hover:bg-brand transition shadow-sm cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-brand-deep px-4 py-2 text-xs font-semibold text-white hover:bg-brand transition cursor-pointer disabled:opacity-60"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>{isSubmittingReview ? "Submitting..." : "Submit Review"}</span>
@@ -509,7 +521,7 @@ export function ProductDetailsTabs({
               )}
 
               {!isReviewsLoading && reviews.length === 0 && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-8 text-center">
+                <div className="rounded-md border border-slate-200 bg-slate-50/60 p-8 text-center">
                   <p className="text-xs text-slate-500">
                     No customer reviews yet for this product. Be the first to share your thoughts!
                   </p>
@@ -528,19 +540,19 @@ export function ProductDetailsTabs({
                 return (
                   <div
                     key={rev.id}
-                    className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3 shadow-2xs hover:border-slate-300 transition"
+                    className="rounded-lg border border-slate-200 bg-white p-4 space-y-2.5"
                   >
                     {/* Reviewer Header */}
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-deep text-white font-black text-xs">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-white font-bold text-xs">
                           {initials}
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
                             <span className="text-xs font-bold text-slate-900">{userName}</span>
                             {rev.isVerifiedPurchase && (
-                              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-2 py-0.2 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                              <span className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
                                 <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                                 Verified Buyer
                               </span>
@@ -581,7 +593,7 @@ export function ProductDetailsTabs({
                         {rev.images.map((photo, i) => (
                           <div
                             key={i}
-                            className="h-16 w-16 rounded-xl border border-slate-200 overflow-hidden bg-slate-100"
+                            className="h-16 w-16 rounded-md border border-slate-200 overflow-hidden bg-slate-100"
                           >
                             <img
                               src={photo}
@@ -614,16 +626,16 @@ export function ProductDetailsTabs({
 
         {/* 4. Q&A Tab */}
         {activeTab === "qa" && (
-          <div className="space-y-8 max-w-4xl">
+          <div className="space-y-6 max-w-4xl">
             {/* Ask Question Card */}
-            <div className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 shadow-2xs">
-              <div className="flex items-center gap-2 mb-2">
-                <HelpCircle className="h-5 w-5 text-brand" />
+            <div className="p-4 sm:p-5 rounded-lg bg-slate-50 border border-slate-200">
+              <div className="flex items-center gap-2 mb-1.5">
+                <HelpCircle className="h-4.5 w-4.5 text-slate-700" />
                 <h3 className="font-bold text-slate-900 text-sm sm:text-base">
                   Have a question about this product?
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 mb-4">
+              <p className="text-xs text-slate-500 mb-3.5">
                 Ask our verified merchants and support team directly. Answers are published publicly to help fellow shoppers.
               </p>
 
@@ -633,13 +645,13 @@ export function ProductDetailsTabs({
                   value={newQuestionText}
                   onChange={(e) => setNewQuestionText(e.target.value)}
                   placeholder="e.g. Is this genuine Bangladesh warranty covered? Does it include original accessories?"
-                  className="w-full p-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand"
+                  className="w-full p-3 rounded-md border border-slate-300 bg-white text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-brand-deep"
                 />
                 <div className="flex justify-end">
                   <button
                     type="submit"
                     disabled={isAskingQuestion || !newQuestionText.trim()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand/90 text-white font-bold text-xs transition disabled:opacity-50 cursor-pointer shadow-2xs"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-brand-deep hover:bg-brand text-white font-semibold text-xs transition disabled:opacity-50 cursor-pointer"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>{isAskingQuestion ? "Submitting..." : "Ask Question"}</span>
@@ -651,14 +663,14 @@ export function ProductDetailsTabs({
             {/* Questions List */}
             <div className="space-y-4">
               <h4 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-brand" />
+                <MessageSquare className="h-4 w-4 text-slate-600" />
                 Questions ({questions.length})
               </h4>
 
               {isQuestionsLoading ? (
                 <div className="p-8 text-center text-xs text-slate-400">Loading questions...</div>
               ) : questions.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">
+                <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-md border border-slate-200">
                   No questions asked yet for this item. Be the first to ask!
                 </div>
               ) : (
@@ -667,7 +679,7 @@ export function ProductDetailsTabs({
                     <div key={q.id} className="pt-4 first:pt-0 space-y-3">
                       {/* Customer Question */}
                       <div className="flex items-start gap-2.5">
-                        <span className="h-5 w-5 rounded-md bg-slate-200 text-slate-700 font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="h-5 w-5 rounded bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
                           Q
                         </span>
                         <div className="space-y-1 flex-1">
@@ -690,13 +702,13 @@ export function ProductDetailsTabs({
 
                       {/* Verified Answer (if present) */}
                       {q.answer ? (
-                        <div className="ml-7 p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100 space-y-1.5">
+                        <div className="ml-7 p-3.5 rounded-md bg-emerald-50/60 border border-emerald-200 space-y-1.5">
                           <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                            <span className="h-4 w-4 rounded-full bg-emerald-600 text-white font-black text-[9px] flex items-center justify-center">
+                            <span className="h-4 w-4 rounded bg-emerald-600 text-white font-bold text-[9px] flex items-center justify-center">
                               A
                             </span>
                             <span>{q.answerer?.name || "Verified Store"}</span>
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full bg-emerald-200/80 text-emerald-900 text-[10px] font-semibold">
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold">
                               <ShieldCheck className="h-3 w-3" /> Verified Merchant
                             </span>
                           </div>
@@ -719,13 +731,13 @@ export function ProductDetailsTabs({
                         canAnswer && (
                           <div className="ml-7 pt-1">
                             {answeringQuestionId === q.id ? (
-                              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-2">
                                 <textarea
                                   rows={2}
                                   value={answerText}
                                   onChange={(e) => setAnswerText(e.target.value)}
                                   placeholder="Write official merchant response..."
-                                  className="w-full p-2.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:border-brand"
+                                  className="w-full p-2.5 rounded border border-slate-300 text-xs bg-white focus:outline-none focus:border-brand-deep"
                                 />
                                 <div className="flex justify-end gap-2">
                                   <button
@@ -734,7 +746,7 @@ export function ProductDetailsTabs({
                                       setAnsweringQuestionId(null);
                                       setAnswerText("");
                                     }}
-                                    className="px-3 py-1 rounded-lg text-xs text-slate-500 hover:text-slate-800"
+                                    className="px-3 py-1 rounded text-xs text-slate-500 hover:text-slate-800"
                                   >
                                     Cancel
                                   </button>
@@ -742,7 +754,7 @@ export function ProductDetailsTabs({
                                     type="button"
                                     onClick={() => handleAnswerSubmit(q.id)}
                                     disabled={isAnsweringQuestion || !answerText.trim()}
-                                    className="px-4 py-1.5 rounded-lg bg-brand text-white text-xs font-bold hover:bg-brand/90 disabled:opacity-50 shadow-2xs"
+                                    className="px-4 py-1.5 rounded bg-brand-deep text-white text-xs font-semibold hover:bg-brand disabled:opacity-50"
                                   >
                                     {isAnsweringQuestion ? "Publishing..." : "Submit Answer"}
                                   </button>
@@ -755,7 +767,7 @@ export function ProductDetailsTabs({
                                   setAnsweringQuestionId(q.id);
                                   setAnswerText("");
                                 }}
-                                className="text-xs text-brand font-bold hover:underline inline-flex items-center gap-1"
+                                className="text-xs text-brand-deep font-semibold hover:underline inline-flex items-center gap-1"
                               >
                                 Answer this question
                               </button>
