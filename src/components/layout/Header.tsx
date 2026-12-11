@@ -611,18 +611,14 @@ export const Header: React.FC = () => {
         </div>
       </header>
 
-      {/* Slide-over Mobile Navigation Drawer (mounted on demand) */}
-      {isMobileMenuOpen && (
-        <MobileNavDrawer
-          isOpen={isMobileMenuOpen}
-          onClose={() => setIsMobileMenuOpen(false)}
-        />
-      )}
+      {/* Slide-over Mobile Navigation Drawer */}
+      <MobileNavDrawer
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+      />
 
-      {/* Slide-over Cart Drawer (mounted on demand) */}
-      {isDrawerOpen && (
-        <CartDrawer isOpen={isDrawerOpen} onClose={closeDrawer} />
-      )}
+      {/* Slide-over Cart Drawer */}
+      <CartDrawer isOpen={isDrawerOpen} onClose={closeDrawer} />
     </>
   );
 };

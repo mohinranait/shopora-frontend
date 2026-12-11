@@ -1,11 +1,12 @@
 "use client";
 
-import React, { Suspense, use, useDeferredValue, useEffect, useState } from "react";
+import React, { Suspense, use, useDeferredValue, useState } from "react";
 import { ArrowUpDown, Loader2, SlidersHorizontal, X } from "lucide-react";
 import type { IFacetCategory, IProductFacets } from "@/lib/products/data";
 import { SORT_OPTIONS, ProductSort, countActiveFilters } from "@/lib/products/query";
 import { useProductsQuery } from "./ProductsQueryProvider";
 import { ProductFilters, ProductFiltersSkeleton } from "./ProductFilters";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 import { formatTaka } from "@/lib/money";
 const prettifySlug = (slug: string) => slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -25,18 +26,6 @@ function MobileFilters({ facetsPromise }: { facetsPromise: Promise<IProductFacet
   const [open, setOpen] = useState(false);
   const active = countActiveFilters(query);
 
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
     <>
       <button
@@ -53,47 +42,48 @@ function MobileFilters({ facetsPromise }: { facetsPromise: Promise<IProductFacet
         )}
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filters">
-          <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-3xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <h2 className="text-base font-bold text-slate-900">Filters</h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close filters"
-                className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-5">
-              <Suspense fallback={<ProductFiltersSkeleton />}>
-                <ProductFilters facetsPromise={facetsPromise} />
-              </Suspense>
-            </div>
-            <div className="flex gap-3 border-t border-slate-100 p-4">
-              <button
-                type="button"
-                onClick={reset}
-                disabled={active === 0}
-                className="flex-1 rounded-xl border border-slate-200 py-3 text-sm font-semibold text-slate-700 disabled:opacity-40"
-              >
-                Clear all
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="flex flex-[2] items-center justify-center gap-2 rounded-xl bg-brand-deep py-3 text-sm font-bold text-white"
-              >
-                {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                Show results
-              </button>
-            </div>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className="lg:hidden flex max-h-[88vh] flex-col gap-0 rounded-t-2xl bg-white p-0 border-t border-slate-200"
+        >
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <SheetTitle className="text-base font-bold text-slate-900">Filters</SheetTitle>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close filters"
+              className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-        </div>
-      )}
+          <div className="flex-1 overflow-y-auto px-5">
+            <Suspense fallback={<ProductFiltersSkeleton />}>
+              <ProductFilters facetsPromise={facetsPromise} />
+            </Suspense>
+          </div>
+          <div className="flex gap-3 border-t border-slate-100 p-4">
+            <button
+              type="button"
+              onClick={reset}
+              disabled={active === 0}
+              className="flex-1 rounded-xl border border-slate-200 py-3 text-sm font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+            >
+              Clear all
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="flex flex-[2] items-center justify-center gap-2 rounded-xl bg-brand-deep py-3 text-sm font-bold text-white cursor-pointer"
+            >
+              {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Show results
+            </button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

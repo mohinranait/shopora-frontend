@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   X,
@@ -22,7 +22,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { useIsClient } from "@/hooks/useIsClient";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 interface MobileNavDrawerProps {
   isOpen: boolean;
@@ -30,68 +30,17 @@ interface MobileNavDrawerProps {
 }
 
 export function MobileNavDrawer({ isOpen, onClose }: MobileNavDrawerProps) {
-  const isClient = useIsClient();
   const { user, isAuthenticated, logout } = useAuth();
 
-  // Prevent background scrolling without layout shift
-  useEffect(() => {
-    if (isOpen) {
-      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-      const isScrollbarGutterSupported =
-        typeof window !== "undefined" &&
-        window.CSS &&
-        CSS.supports("scrollbar-gutter", "stable");
-
-      document.body.style.overflow = "hidden";
-
-      // If browser does not support scrollbar-gutter, apply exact pixel compensation
-      if (!isScrollbarGutterSupported && scrollbarWidth > 0) {
-        document.body.style.paddingRight = `${scrollbarWidth}px`;
-      }
-    } else {
-      document.body.style.overflow = "";
-      document.body.style.paddingRight = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-      document.body.style.paddingRight = "";
-    };
-  }, [isOpen]);
-
-  // Handle ESC key to close drawer
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    if (isOpen) {
-      window.addEventListener("keydown", handleKeyDown);
-    }
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isClient) return null;
-
   return (
-    <div
-      className={`fixed inset-0 z-50 transition-all duration-300 ${
-        isOpen ? "visible" : "invisible pointer-events-none"
-      }`}
-      aria-hidden={!isOpen}
-    >
-      {/* Backdrop with Blur */}
-      <div
-        className={`fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-300 ${
-          isOpen ? "opacity-100" : "opacity-0"
-        }`}
-        onClick={onClose}
-      />
-
-      {/* Drawer Panel Sliding in from Left */}
-      <div
-        className={`fixed inset-y-0 left-0 z-10 flex h-full w-[85%] max-w-sm flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out ${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="left"
+        showCloseButton={false}
+        className="data-[side=left]:w-[85%] data-[side=left]:max-w-sm data-[side=left]:sm:max-w-sm gap-0 p-0 bg-white border-r border-slate-200 flex flex-col"
       >
+        <SheetTitle className="sr-only">Navigation menu</SheetTitle>
+
         {/* 1. Drawer Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 bg-slate-50/70">
           <Link href="/" onClick={onClose} className="flex items-center gap-2 group">
@@ -371,7 +320,7 @@ export function MobileNavDrawer({ isOpen, onClose }: MobileNavDrawerProps) {
             </button>
           </div>
         )}
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 }

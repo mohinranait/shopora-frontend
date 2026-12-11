@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React from "react";
 import Link from "next/link";
 import { X, ShoppingBag, ArrowRight, Loader2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { useIsClient } from "@/hooks/useIsClient";
 import { useGetWebsiteSettingsQuery } from "@/redux";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   CartItemImage,
   FreeShippingProgress,
@@ -22,69 +22,22 @@ interface CartDrawerProps {
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
-  const isClient = useIsClient();
   const { items, subtotal, totalItems, status } = useCart();
   const { data: settings } = useGetWebsiteSettingsQuery(undefined, { skip: !isOpen });
   const shipping = estimateShipping(subtotal, items);
   const hasUnavailable = items.some((i) => !i.isAvailable || !i.inStock);
 
-  // Lock body scroll when cart drawer is open without layout shift
-  useEffect(() => {
-    if (isOpen) {
-      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-      const isScrollbarGutterSupported =
-        typeof window !== "undefined" && window.CSS && CSS.supports("scrollbar-gutter", "stable");
-
-      document.body.style.overflow = "hidden";
-      if (!isScrollbarGutterSupported && scrollbarWidth > 0) {
-        document.body.style.paddingRight = `${scrollbarWidth}px`;
-      }
-    } else {
-      document.body.style.overflow = "";
-      document.body.style.paddingRight = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-      document.body.style.paddingRight = "";
-    };
-  }, [isOpen]);
-
-  // Close drawer on ESC key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    if (isOpen) window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isClient) return null;
   return (
-    <div
-      className={`fixed inset-0 z-50 ${isOpen ? "pointer-events-auto" : "pointer-events-none"}`}
-      aria-hidden={!isOpen}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Shopping cart"
-    >
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-300 ${
-          isOpen ? "opacity-100" : "opacity-0"
-        }`}
-        onClick={onClose}
-      />
-
-      {/* Panel */}
-      <div
-        className={`fixed inset-y-0 right-0 z-10 flex h-full w-full max-w-md flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out ${
-          isOpen ? "translate-x-0" : "translate-x-full"
-        }`}
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="data-[side=right]:w-full data-[side=right]:max-w-md data-[side=right]:sm:max-w-md gap-0 p-0 bg-white border-l border-slate-200 flex flex-col"
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-2">
             <ShoppingBag className="h-5 w-5 text-brand" />
-            <h2 className="text-base font-bold text-slate-900">Your cart</h2>
+            <SheetTitle className="text-base font-bold text-slate-900">Your cart</SheetTitle>
             {totalItems > 0 && (
               <span className="rounded-full bg-brand-light px-2 py-0.5 text-xs font-bold text-brand-deep">
                 {totalItems} {totalItems === 1 ? "item" : "items"}
@@ -94,7 +47,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
             aria-label="Close cart"
           >
             <X className="h-5 w-5" />
@@ -198,7 +151,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </SheetContent>
+    </Sheet>
   );
 };
