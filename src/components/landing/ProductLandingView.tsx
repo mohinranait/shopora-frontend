@@ -14,13 +14,16 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Loader2,
   Lock,
   MapPin,
   Minus,
   PackageCheck,
+  PhoneCall,
   Plus,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -41,10 +44,13 @@ import type {
 } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 import { useGetProductReviewsQuery } from "@/redux/api/reviewApi";
+import { useGetWebsiteSettingsQuery } from "@/redux";
 import { CartApiError, cartApi } from "@/lib/cart/api";
 import { formatTaka } from "@/lib/money";
+import { buildWhatsAppHref, resolveContactChannels } from "@/lib/contact";
 import { createTrackingEventId, getBrowserTrackingContext } from "@/lib/tracking/cookies";
 import { trackInitiateCheckout, trackViewProduct } from "@/lib/tracking";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { doesVariantMatchOption, resolveUseMediaUrl } from "@/lib/swatches";
 import {
   Carousel,
@@ -307,8 +313,43 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
   const [isNearOrderForm, setIsNearOrderForm] = useState<boolean>(false);
 
   const { data: liveReviews } = useGetProductReviewsQuery(product.id);
+  const { data: websiteSettings } = useGetWebsiteSettingsQuery();
   const reviews: IReviewItem[] =
     liveReviews && liveReviews.length > 0 ? liveReviews : product.reviews ?? [];
+
+  const contact = useMemo(
+    () => resolveContactChannels(websiteSettings?.contact_phone),
+    [websiteSettings?.contact_phone]
+  );
+  const productWhatsappHref = useMemo(
+    () =>
+      buildWhatsAppHref(
+        websiteSettings?.contact_phone,
+        `Assalamu Alaikum, I want to order "${product.name}". Please share details.`
+      ),
+    [websiteSettings?.contact_phone, product.name]
+  );
+
+  const totalAvailableStock = useMemo(
+    () => selectableRows.reduce((sum, r) => sum + Math.max(0, r.stock), 0),
+    [selectableRows]
+  );
+
+  const handleShareProduct = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: product.name, url: shareUrl });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        toast.success("Product link copied to clipboard");
+      }
+    } catch {
+      // User dismissed share sheet or clipboard unavailable
+    }
+  };
 
   const videoConfig = useMemo(
     () => (product.videoUrl ? resolveVideoEmbed(product.videoUrl) : null),
@@ -681,198 +722,331 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
   return (
     <div className="overflow-x-clip bg-white pb-20 text-slate-900 sm:pb-0">
       {/* ================================================================= */}
-      {/* 1. HERO: TITLE -> SHORT DESC -> PRICE -> IMAGE SLIDER             */}
-      {/* Clean flat e-commerce aesthetic (crisp borders, tight radii)      */}
+      {/* 1. HERO: EYEBROW/SHARE + 2-COL (MEDIA LEFT / INFO & CTA RIGHT)    */}
       {/* ================================================================= */}
       <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-3 pt-4 pb-8 sm:gap-6 sm:px-6 sm:py-10 lg:grid-cols-12 lg:items-start lg:gap-x-10 lg:gap-y-5 lg:px-8 lg:py-12">
-          {/* BLOCK 1: Title, Short Desc & Price (Always visible above Image on Mobile) */}
-          <div className="min-w-0 space-y-2 sm:space-y-3 lg:col-span-6 lg:col-start-1 lg:row-start-1">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold sm:text-xs">
+        <div className="mx-auto max-w-6xl px-3 pt-4 pb-8 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+          {/* Top Eyebrow Badges & Share Bar */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              {(product.brand?.name || product.category?.name) && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand-light px-3 py-1 text-brand-deep">
+                  {product.brand?.name || product.category?.name}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>100% Authentic Product</span>
+              </span>
               {heroDiscountPercent !== null && heroDiscountPercent > 0 && (
-                <span className="rounded bg-rose-600 px-2 py-0.5 font-bold text-white">
+                <span className="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white">
                   {heroDiscountPercent}% OFF
                 </span>
               )}
-              <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
-                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                <span>{product.ratingAverage ? product.ratingAverage.toFixed(1) : "4.7"}</span>
-                <span className="text-slate-400">·</span>
-                <span>{product.totalSold || 0} sold</span>
-              </span>
             </div>
 
-            <h1 className="text-xl font-extrabold leading-snug tracking-tight text-slate-900 sm:text-3xl lg:text-4xl lg:leading-tight">
-              {product.name}
-            </h1>
-
-            <p className="line-clamp-2 text-xs leading-relaxed text-slate-600 sm:line-clamp-none sm:text-sm">
-              {product.shortDescription ||
-                "Crafted for breathable all-day comfort, clean tailoring, and effortless everyday style."}
-            </p>
-
-            {/* Price Row (Right above Image on Mobile) */}
-            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2 sm:inline-flex sm:gap-3 sm:px-4 sm:py-2.5">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-2xl font-black tracking-tight text-brand-deep sm:text-3xl">
-                  {formatTaka(minPrice)}
-                </span>
-                {maxComparePrice && maxComparePrice > minPrice && (
-                  <span className="text-sm text-slate-400 line-through">
-                    {formatTaka(maxComparePrice)}
-                  </span>
-                )}
-              </div>
-              {heroSavings > 0 && (
-                <span className="rounded bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                  Save {formatTaka(heroSavings)}
-                </span>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={handleShareProduct}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Share</span>
+            </button>
           </div>
 
-          {/* BLOCK 2: Product Image Slider + Clickable Bottom Thumbnails */}
-          <div className="min-w-0 space-y-2.5 lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1">
-            {allImages.length > 1 ? (
-              <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                <Carousel
-                  setApi={setGalleryApi}
-                  opts={{ loop: true, align: "start" }}
-                  className="w-full"
-                >
-                  <CarouselContent className="-ml-0">
-                    {allImages.map((imgUrl, idx) => (
-                      <CarouselItem key={`${imgUrl}-${idx}`} className="pl-0">
-                        <div className="relative aspect-4/3 w-full bg-white sm:aspect-square">
-                          <Image
-                            src={imgUrl}
-                            alt={`${product.name} - view ${idx + 1}`}
-                            fill
-                            priority={idx === 0}
-                            sizes="(max-width: 1024px) 100vw, 50vw"
-                            className="object-contain p-3 sm:p-5"
-                          />
-                        </div>
-                      </CarouselItem>
-                    ))}
-                  </CarouselContent>
-
-                  <button
-                    type="button"
-                    onClick={() => galleryApi?.scrollPrev()}
-                    aria-label="Previous product image"
-                    className="absolute left-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200 bg-white/90 text-slate-700 transition hover:bg-white cursor-pointer"
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-8">
+            {/* LEFT COLUMN: Product Image Slider + Left-Aligned Thumbnails */}
+            <div className="min-w-0 space-y-3 lg:col-span-6 lg:sticky lg:top-22">
+              {allImages.length > 1 ? (
+                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <Carousel
+                    setApi={setGalleryApi}
+                    opts={{ loop: true, align: "start" }}
+                    className="w-full"
                   >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => galleryApi?.scrollNext()}
-                    aria-label="Next product image"
-                    className="absolute right-2 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200 bg-white/90 text-slate-700 transition hover:bg-white cursor-pointer"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </Carousel>
+                    <CarouselContent className="-ml-0">
+                      {allImages.map((imgUrl, idx) => (
+                        <CarouselItem key={`${imgUrl}-${idx}`} className="pl-0">
+                          <div className="relative aspect-square w-full bg-white">
+                            <Image
+                              src={imgUrl}
+                              alt={`${product.name} - view ${idx + 1}`}
+                              fill
+                              priority={idx === 0}
+                              sizes="(max-width: 1024px) 100vw, 50vw"
+                              className="object-contain p-4 sm:p-6"
+                            />
+                          </div>
+                        </CarouselItem>
+                      ))}
+                    </CarouselContent>
 
-                {product.isFreeShipping && (
-                  <span className="absolute left-3 top-3 z-10 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                    Free Shipping
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="relative aspect-4/3 w-full overflow-hidden rounded-lg border border-slate-200 bg-white sm:aspect-square">
-                <Image
-                  src={allImages[0]}
-                  alt={product.name}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-contain p-3 sm:p-5"
-                />
-                {product.isFreeShipping && (
-                  <span className="absolute left-3 top-3 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">
-                    Free Shipping
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Clickable Bottom Thumbnails (when multiple images exist) */}
-            {allImages.length > 1 && (
-              <div className="flex items-center justify-center gap-2 overflow-x-auto pb-1">
-                {allImages.map((imgUrl, idx) => {
-                  const isActive = activeSlideIndex === idx;
-                  return (
                     <button
-                      key={`thumb-${imgUrl}-${idx}`}
                       type="button"
-                      onClick={() => {
-                        setActiveSlideIndex(idx);
-                        galleryApi?.scrollTo(idx);
-                      }}
-                      aria-label={`Show image ${idx + 1}`}
-                      className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-md border bg-white transition cursor-pointer sm:h-16 sm:w-16 ${
-                        isActive
-                          ? "border-brand-deep ring-2 ring-brand/30"
-                          : "border-slate-200 opacity-70 hover:opacity-100"
-                      }`}
+                      onClick={() => galleryApi?.scrollPrev()}
+                      aria-label="Previous product image"
+                      className="absolute left-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200 bg-white/90 text-slate-700 transition hover:bg-white cursor-pointer"
                     >
-                      <Image
-                        src={imgUrl}
-                        alt={`${product.name} thumbnail ${idx + 1}`}
-                        fill
-                        sizes="64px"
-                        className="object-cover"
-                      />
+                      <ChevronLeft className="h-4 w-4" />
                     </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    <button
+                      type="button"
+                      onClick={() => galleryApi?.scrollNext()}
+                      aria-label="Next product image"
+                      className="absolute right-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md border border-slate-200 bg-white/90 text-slate-700 transition hover:bg-white cursor-pointer"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </Carousel>
 
-          {/* BLOCK 3: Action Buttons & Trust Strip */}
-          <div className="min-w-0 space-y-3.5 lg:col-span-6 lg:col-start-1 lg:row-start-2">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-              <a
-                href="#order-form"
-                className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-brand-deep px-6 text-sm font-bold text-white transition hover:bg-brand"
-              >
-                <span>Order Now — Cash on Delivery</span>
-                <ArrowDown className="h-4 w-4" />
-              </a>
-              {videoConfig ? (
-                <a
-                  href="#product-video"
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-                >
-                  <Video className="h-4 w-4 text-rose-600" />
-                  <span>Watch Video</span>
-                </a>
+                  {product.isFreeShipping && (
+                    <span className="absolute left-3 top-3 z-10 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                      Free Shipping
+                    </span>
+                  )}
+
+                  <span
+                    className={`absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      totalAvailableStock > 0
+                        ? "border-amber-200 bg-amber-50/95 text-amber-800"
+                        : "border-rose-200 bg-rose-50/95 text-rose-700"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        totalAvailableStock > 0 ? "bg-emerald-500" : "bg-rose-500"
+                      }`}
+                    />
+                    {totalAvailableStock > 0
+                      ? `In Stock (${totalAvailableStock})`
+                      : "Out of Stock"}
+                  </span>
+                </div>
               ) : (
-                <a
-                  href="#benefits"
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-                >
-                  <span>Product Details</span>
-                </a>
+                <div className="relative aspect-square w-full overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <Image
+                    src={allImages[0]}
+                    alt={product.name}
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-contain p-4 sm:p-6"
+                  />
+                  {product.isFreeShipping && (
+                    <span className="absolute left-3 top-3 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                      Free Shipping
+                    </span>
+                  )}
+                  <span
+                    className={`absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                      totalAvailableStock > 0
+                        ? "border-amber-200 bg-amber-50/95 text-amber-800"
+                        : "border-rose-200 bg-rose-50/95 text-rose-700"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        totalAvailableStock > 0 ? "bg-emerald-500" : "bg-rose-500"
+                      }`}
+                    />
+                    {totalAvailableStock > 0
+                      ? `In Stock (${totalAvailableStock})`
+                      : "Out of Stock"}
+                  </span>
+                </div>
+              )}
+
+              {/* Clickable Bottom Thumbnails (Left-Aligned) */}
+              {allImages.length > 1 && (
+                <div className="flex items-center justify-start gap-2.5 overflow-x-auto pb-1">
+                  {allImages.map((imgUrl, idx) => {
+                    const isActive = activeSlideIndex === idx;
+                    return (
+                      <button
+                        key={`thumb-${imgUrl}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setActiveSlideIndex(idx);
+                          galleryApi?.scrollTo(idx);
+                        }}
+                        aria-label={`Show image ${idx + 1}`}
+                        className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-white transition cursor-pointer sm:h-20 sm:w-20 ${
+                          isActive
+                            ? "border-brand-deep ring-2 ring-brand/25"
+                            : "border-slate-200 opacity-75 hover:opacity-100"
+                        }`}
+                      >
+                        <Image
+                          src={imgUrl}
+                          alt={`${product.name} thumbnail ${idx + 1}`}
+                          fill
+                          sizes="80px"
+                          className="object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-600 sm:text-xs">
-              <div className="flex items-center gap-1.5 font-medium">
-                <PackageCheck className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span className="truncate">Cash on Delivery</span>
+            {/* RIGHT COLUMN: Title, Rating, Offer Price Card, Highlights, CTA + WhatsApp/Call, Trust */}
+            <div className="min-w-0 space-y-4 lg:col-span-6">
+              {/* 1. Product Title */}
+              <div className="space-y-2.5">
+                <h1 className="text-2xl font-extrabold leading-snug tracking-tight text-slate-900 sm:text-3xl lg:text-4xl lg:leading-tight">
+                  {product.name}
+                </h1>
+
+                {/* 2. Rating & Satisfaction Row */}
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-bold text-amber-800">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    <span>{product.ratingAverage ? product.ratingAverage.toFixed(1) : "4.8"} / 5.0</span>
+                  </span>
+                  <span className="font-medium text-slate-600">
+                    ({reviews.length || product.ratingCount || 0} Verified Reviews)
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>{product.totalSold || 0}+ Orders Completed</span>
+                  </span>
+                </div>
+
+                {/* Short Description */}
+                {product.shortDescription && (
+                  <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    {product.shortDescription}
+                  </p>
+                )}
               </div>
-              <div className="flex items-center gap-1.5 font-medium">
-                <Truck className="h-4 w-4 shrink-0 text-brand" />
-                <span className="truncate">48h Delivery</span>
+
+              {/* 3. Offer Price Card with Urgency Line */}
+              <div className="rounded-xl border border-brand/25 bg-linear-to-br from-brand-light/70 via-white to-sky-50/70 p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <span className="text-3xl font-black tracking-tight text-brand-deep sm:text-4xl">
+                      {formatTaka(minPrice)}
+                    </span>
+                    {maxComparePrice && maxComparePrice > minPrice && (
+                      <span className="text-base font-medium text-slate-400 line-through">
+                        {formatTaka(maxComparePrice)}
+                      </span>
+                    )}
+                  </div>
+                  {heroSavings > 0 && (
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                      Save {formatTaka(heroSavings)}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-3 flex items-center gap-2 border-t border-brand/15 pt-2.5 text-xs font-medium text-slate-700">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-brand-deep" />
+                  <span>Special offer pricing available for limited stock · Nationwide COD</span>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 font-medium">
-                <RotateCcw className="h-4 w-4 shrink-0 text-amber-600" />
-                <span className="truncate">7-Day Exchange</span>
+
+              {/* 4. Key Highlights 2x2 Box */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 sm:p-4">
+                <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Key Product Highlights
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs font-semibold text-slate-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>100% Original &amp; Intact Product</span>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs font-semibold text-slate-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>Inspect Before Payment (COD)</span>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs font-semibold text-slate-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>Fast 24–48h Home Delivery</span>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2 text-xs font-semibold text-slate-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>{product.warranty || "7-Day Easy Replacement"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 5. Primary Order CTA + Inline WhatsApp & Call Row */}
+              <div className="space-y-2.5">
+                <a
+                  href="#order-form"
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand-deep px-6 text-sm font-bold text-white transition hover:bg-brand sm:h-13 sm:text-base"
+                >
+                  <span>Order Now — Cash on Delivery</span>
+                  <ArrowDown className="h-4 w-4" />
+                </a>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <a
+                    href={productWhatsappHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-11 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 sm:text-sm"
+                  >
+                    <WhatsAppIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>Chat on WhatsApp</span>
+                  </a>
+
+                  <a
+                    href={contact.telHref}
+                    className="flex h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 text-xs font-bold text-slate-800 transition hover:bg-slate-100 sm:text-sm"
+                  >
+                    <PhoneCall className="h-4 w-4 shrink-0 text-brand-deep" />
+                    <span className="truncate">Call: {contact.display}</span>
+                  </a>
+                </div>
+
+                {videoConfig && (
+                  <a
+                    href="#product-video"
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <Video className="h-4 w-4 text-rose-600" />
+                    <span>Watch Product Video Demo</span>
+                  </a>
+                )}
+              </div>
+
+              {/* 6. 4-Card Trust Strip */}
+              <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-4">
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-center">
+                  <span className="mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-md bg-sky-50 text-brand-deep">
+                    <Truck className="h-4 w-4" />
+                  </span>
+                  <p className="text-[11px] font-bold text-slate-900">Fast Delivery</p>
+                  <p className="text-[10px] text-slate-500">1–3 Business Days</p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-center">
+                  <span className="mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">
+                    <PackageCheck className="h-4 w-4" />
+                  </span>
+                  <p className="text-[11px] font-bold text-slate-900">Cash on Delivery</p>
+                  <p className="text-[10px] text-slate-500">Pay at Doorstep</p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-center">
+                  <span className="mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-md bg-amber-50 text-amber-600">
+                    <RotateCcw className="h-4 w-4" />
+                  </span>
+                  <p className="text-[11px] font-bold text-slate-900">7-Day Return</p>
+                  <p className="text-[10px] text-slate-500">Easy Replacement</p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-center">
+                  <span className="mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">
+                    <ShieldCheck className="h-4 w-4" />
+                  </span>
+                  <p className="text-[11px] font-bold text-slate-900">100% Authentic</p>
+                  <p className="text-[10px] text-slate-500">Quality Verified</p>
+                </div>
               </div>
             </div>
           </div>
@@ -1070,7 +1244,7 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
             </div>
             <div className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 sm:text-sm">
               <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-              <span>{product.ratingAverage ? product.ratingAverage.toFixed(1) : "4.7"} / 5.0</span>
+              <span>{product.ratingAverage ? product.ratingAverage.toFixed(1) : "4.8"} / 5.0</span>
               <span className="text-xs font-medium text-slate-500">
                 ({reviews.length || product.ratingCount || 0})
               </span>
@@ -1107,7 +1281,7 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
             </div>
           ) : (
             <div className="mt-5 rounded-lg border border-slate-200 bg-white p-5 text-center text-xs text-slate-500">
-              Rated {product.ratingAverage ? product.ratingAverage.toFixed(1) : "4.7"} stars across{" "}
+              Rated {product.ratingAverage ? product.ratingAverage.toFixed(1) : "4.8"} stars across{" "}
               {product.ratingCount || 0} verified orders.
             </div>
           )}
@@ -1117,7 +1291,10 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
       {/* ================================================================= */}
       {/* 5. FAQ SECTION                                                    */}
       {/* ================================================================= */}
-      <section className="mx-auto max-w-3xl px-3 py-10 sm:px-6 sm:py-12 lg:px-8">
+      <section
+        id="faq"
+        className="mx-auto max-w-3xl scroll-mt-14 px-3 py-10 sm:px-6 sm:py-12 lg:px-8"
+      >
         <div className="text-center">
           <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
             Frequently Asked Questions
@@ -1660,36 +1837,55 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
       {/* ================================================================= */}
       <div
         aria-hidden={isNearOrderForm}
-        className={`fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur-sm transition-transform duration-300 ease-out sm:hidden ${
+        className={`fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur-sm transition-transform duration-300 ease-out sm:hidden ${
           isNearOrderForm
             ? "pointer-events-none translate-y-full"
             : "pointer-events-auto translate-y-0"
         }`}
       >
         <div className="min-w-0">
-          <div className="flex items-baseline gap-2">
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            {totalUnits > 0 && displayShipping > 0 ? "Total Payable" : "Offer Price"}
+          </span>
+          <div className="flex items-baseline gap-1.5">
             <span className="text-base font-black text-brand-deep">
               {formatTaka(totalUnits > 0 ? displayTotal : minPrice)}
             </span>
             {maxComparePrice && maxComparePrice > minPrice && totalUnits <= 1 && (
-              <span className="text-xs text-slate-400 line-through">
+              <span className="text-[11px] text-slate-400 line-through">
                 {formatTaka(maxComparePrice)}
               </span>
             )}
           </div>
-          <p className="truncate text-[11px] font-medium text-slate-500">
-            {totalUnits > 0
-              ? `${selectedItems.length} option${selectedItems.length > 1 ? "s" : ""} · ${totalUnits} item${totalUnits > 1 ? "s" : ""}`
-              : "Tap to select options"}
-          </p>
         </div>
-        <a
-          href="#order-form"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-brand-deep px-4 py-2.5 text-xs font-bold text-white"
-        >
-          <span>Order Now</span>
-          <ArrowDown className="h-3.5 w-3.5" />
-        </a>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <a
+            href={productWhatsappHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Chat on WhatsApp"
+            className="flex h-10 w-10 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100"
+          >
+            <WhatsAppIcon className="h-4.5 w-4.5" />
+          </a>
+
+          <a
+            href={contact.telHref}
+            aria-label={`Call ${contact.display}`}
+            className="flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100"
+          >
+            <PhoneCall className="h-4 w-4" />
+          </a>
+
+          <a
+            href="#order-form"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-brand-deep px-4 text-xs font-bold text-white"
+          >
+            <span>Order Now</span>
+            <ArrowDown className="h-3.5 w-3.5" />
+          </a>
+        </div>
       </div>
     </div>
   );
