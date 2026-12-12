@@ -30,6 +30,8 @@ export interface ICartItem {
     storeSlug: string;
     storeLogo?: string | null;
     isVerified?: boolean;
+    metaPixelId?: string | null;
+    gaMeasurementId?: string | null;
   } | null;
   unitPrice: number;
   comparePrice: number | null;
@@ -74,6 +76,14 @@ export interface ICheckoutAddress {
 
 export type PaymentMethod = "COD" | "BKASH" | "NAGAD";
 
+export interface IOrderTrackingMeta {
+  eventId?: string;
+  fbp?: string;
+  fbc?: string;
+  gaClientId?: string;
+  sourceUrl?: string;
+}
+
 export interface ICheckoutPayload {
   items: { productId: string | number; variantId: string | number | null; quantity: number }[];
   shippingAddress: ICheckoutAddress;
@@ -82,6 +92,26 @@ export interface ICheckoutPayload {
   notes?: string;
   guestEmail?: string;
   guestPhone?: string;
+  tracking?: IOrderTrackingMeta;
+}
+
+export interface IPlacedSubOrderSummary {
+  id: string;
+  subOrderNumber: string;
+  sellerId: string | null;
+  isPlatformOwned: boolean;
+  subtotal: number;
+  shippingFee: number;
+  totalAmount: number;
+  metaPixelId?: string | null;
+  gaMeasurementId?: string | null;
+  items: Array<{
+    id: string;
+    name: string;
+    variant: string | null;
+    price: number;
+    quantity: number;
+  }>;
 }
 
 export interface IPlacedOrder {
@@ -93,4 +123,6 @@ export interface IPlacedOrder {
   shippingFee: number;
   paymentMethod: string;
   createdAt: string;
+  trackingEventId?: string;
+  subOrders?: IPlacedSubOrderSummary[];
 }

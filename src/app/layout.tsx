@@ -5,6 +5,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { ReduxProvider } from "@/redux";
 import { Toaster } from "@/components/ui/sonner";
+import { TrackingProvider } from "@/components/tracking/TrackingProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -42,6 +43,7 @@ export default function RootLayout({
         <ReduxProvider>
           <AuthProvider>
             <CartProvider>
+              <TrackingProvider />
               {children}
               <Toaster position="top-right" richColors closeButton />
             </CartProvider>

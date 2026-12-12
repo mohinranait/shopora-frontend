@@ -40,7 +40,11 @@ export interface IWebsiteSettings {
   meta_description: string;
   meta_keywords: string;
   google_analytics_id: string;
+  ga_api_secret?: string;
   facebook_pixel_id: string;
+  facebook_capi_token?: string;
+  facebook_test_event_code?: string;
+  enable_vendor_pixels?: boolean;
   social_facebook: string;
   social_instagram: string;
   social_youtube: string;

@@ -1,12 +1,13 @@
 "use client";
 
-import React, { Suspense, use, useDeferredValue, useState } from "react";
+import React, { Suspense, use, useDeferredValue, useEffect, useRef, useState } from "react";
 import { ArrowUpDown, Loader2, SlidersHorizontal, X } from "lucide-react";
 import type { IFacetCategory, IProductFacets } from "@/lib/products/data";
 import { SORT_OPTIONS, ProductSort, countActiveFilters } from "@/lib/products/query";
 import { useProductsQuery } from "./ProductsQueryProvider";
 import { ProductFilters, ProductFiltersSkeleton } from "./ProductFilters";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { trackSearch } from "@/lib/tracking";
 
 import { formatTaka } from "@/lib/money";
 const prettifySlug = (slug: string) => slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -155,6 +156,14 @@ export function ProductsToolbar({
   summary: React.ReactNode;
 }) {
   const { query, update, isPending } = useProductsQuery();
+  const lastTrackedSearchRef = useRef<string>("");
+
+  useEffect(() => {
+    const trimmed = query.search.trim();
+    if (!trimmed || lastTrackedSearchRef.current === trimmed) return;
+    lastTrackedSearchRef.current = trimmed;
+    trackSearch(trimmed);
+  }, [query.search]);
 
   return (
     <div className="space-y-3">

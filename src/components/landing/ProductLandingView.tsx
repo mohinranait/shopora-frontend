@@ -43,6 +43,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useGetProductReviewsQuery } from "@/redux/api/reviewApi";
 import { CartApiError, cartApi } from "@/lib/cart/api";
 import { formatTaka } from "@/lib/money";
+import { createTrackingEventId, getBrowserTrackingContext } from "@/lib/tracking/cookies";
+import { trackInitiateCheckout, trackViewProduct } from "@/lib/tracking";
 import { doesVariantMatchOption, resolveUseMediaUrl } from "@/lib/swatches";
 import {
   Carousel,
@@ -573,6 +575,29 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
       : activeQuote?.totalAmount ??
         Math.max(0, fallbackSubtotal + displayShipping - displayDiscount);
 
+  const trackedProductIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!product?.id || trackedProductIdRef.current === product.id) return;
+    trackedProductIdRef.current = product.id;
+
+    trackViewProduct({
+      id: product.id,
+      name: product.name,
+      sku: product.sku,
+      category: product.category?.name || null,
+      price: minPrice,
+      quantity: 1,
+      seller: product.seller
+        ? {
+            id: product.seller.id,
+            storeName: product.seller.storeName,
+            metaPixelId: product.seller.metaPixelId ?? null,
+            gaMeasurementId: product.seller.gaMeasurementId ?? null,
+          }
+        : null,
+    });
+  }, [product, minPrice]);
+
   const onSubmitOrder = async (values: LandingOrderValues) => {
     if (checkoutLines.length === 0) {
       toast.error("Please select at least one variant / item to order");
@@ -583,6 +608,27 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
 
     setSubmitting(true);
     try {
+      trackInitiateCheckout(
+        selectedItems.map(({ row, quantity }) => ({
+          id: product.id,
+          name: product.name,
+          variant: row.title,
+          category: product.category?.name || null,
+          price: row.price,
+          quantity,
+          seller: product.seller
+            ? {
+                id: product.seller.id,
+                storeName: product.seller.storeName,
+                metaPixelId: product.seller.metaPixelId ?? null,
+                gaMeasurementId: product.seller.gaMeasurementId ?? null,
+              }
+            : null,
+        })),
+        quote?.coupon?.code
+      );
+
+      const trackingCtx = getBrowserTrackingContext(createTrackingEventId("purchase"));
       const order = await cartApi.checkout({
         items: checkoutLines,
         shippingAddress: {
@@ -598,6 +644,7 @@ export function ProductLandingView({ product }: ProductLandingViewProps) {
         notes: values.notes || undefined,
         guestEmail: !isAuthenticated && user?.email ? user.email : undefined,
         guestPhone: values.phone,
+        tracking: trackingCtx,
       });
 
       try {

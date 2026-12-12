@@ -42,6 +42,11 @@ export interface ISeller {
   verifiedAt: string | null;
   isHolidayMode?: boolean;
   holidayMessage?: string | null;
+  metaPixelId?: string | null;
+  metaCapiToken?: string | null;
+  metaTestEventCode?: string | null;
+  gaMeasurementId?: string | null;
+  gaApiSecret?: string | null;
   createdAt: string;
   updatedAt: string;
   userEmail?: string;

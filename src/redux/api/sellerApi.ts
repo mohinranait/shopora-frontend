@@ -19,6 +19,11 @@ export interface IUpdateSellerProfilePayload {
   storeLogo?: string | null;
   isHolidayMode?: boolean;
   holidayMessage?: string | null;
+  metaPixelId?: string | null;
+  metaCapiToken?: string | null;
+  metaTestEventCode?: string | null;
+  gaMeasurementId?: string | null;
+  gaApiSecret?: string | null;
 }
 
 export const sellerApiSlice = baseApi.injectEndpoints({

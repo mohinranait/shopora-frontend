@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -26,6 +26,8 @@ import { useOrderQuote } from "@/lib/cart/useOrderQuote";
 import { formatTaka } from "@/components/cart/CartParts";
 import { CouponField, OrderTotals, TrustBadges } from "@/components/cart/OrderSummary";
 import type { PaymentMethod } from "@/types";
+import { createTrackingEventId, getBrowserTrackingContext } from "@/lib/tracking/cookies";
+import { trackInitiateCheckout } from "@/lib/tracking";
 
 const DIVISIONS = ["Dhaka", "Chattogram", "Khulna", "Rajshahi", "Barishal", "Sylhet", "Rangpur", "Mymensingh"];
 
@@ -177,6 +179,30 @@ export default function CheckoutPage() {
   const purchasable = items.filter((i) => i.isAvailable && i.inStock);
   const blockingIssue = quote?.issues?.[0]?.message;
 
+  const checkoutTrackedRef = useRef(false);
+  useEffect(() => {
+    if (checkoutTrackedRef.current || status !== "ready" || purchasable.length === 0) return;
+    checkoutTrackedRef.current = true;
+    trackInitiateCheckout(
+      purchasable.map((item) => ({
+        id: String(item.productId),
+        name: item.product?.name || "Product",
+        variant: item.variant?.title || null,
+        price: item.unitPrice,
+        quantity: item.quantity,
+        seller: item.seller
+          ? {
+              id: item.seller.id,
+              storeName: item.seller.storeName,
+              metaPixelId: item.seller.metaPixelId ?? null,
+              gaMeasurementId: item.seller.gaMeasurementId ?? null,
+            }
+          : null,
+      })),
+      quote?.coupon?.code
+    );
+  }, [status, purchasable, quote?.coupon?.code]);
+
   const onSubmit = async (values: CheckoutValues) => {
     if (lines.length === 0) {
       toast.error("Your cart is empty");
@@ -184,6 +210,7 @@ export default function CheckoutPage() {
     }
     setSubmitting(true);
     try {
+      const trackingCtx = getBrowserTrackingContext(createTrackingEventId("purchase"));
       const order = await cartApi.checkout({
         items: lines,
         shippingAddress: {
@@ -200,6 +227,7 @@ export default function CheckoutPage() {
         notes: values.notes || undefined,
         guestEmail: !isAuthenticated && values.email ? values.email : undefined,
         guestPhone: values.phone,
+        tracking: trackingCtx,
       });
 
       try {

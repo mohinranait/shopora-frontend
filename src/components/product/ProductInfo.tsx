@@ -208,8 +208,10 @@ export function ProductInfo({
               id: product.seller.id,
               storeName: product.seller.storeName,
               storeSlug: product.seller.storeSlug,
-              storeLogo: null,
-              isVerified: true,
+              storeLogo: product.seller.storeLogo ?? null,
+              isVerified: Boolean(product.seller.isVerified),
+              metaPixelId: product.seller.metaPixelId ?? null,
+              gaMeasurementId: product.seller.gaMeasurementId ?? null,
             }
           : null,
         unitPrice: currentPrice,

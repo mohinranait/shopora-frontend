@@ -33,6 +33,8 @@ export interface AddToCartInput {
     storeSlug: string;
     storeLogo?: string | null;
     isVerified?: boolean;
+    metaPixelId?: string | null;
+    gaMeasurementId?: string | null;
   } | null;
   unitPrice?: number;
   comparePrice?: number | null;

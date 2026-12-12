@@ -1,18 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import {
+  Activity,
   Settings,
   Palmtree,
   Store,
   Upload,
   Save,
-  CheckCircle2,
-  AlertTriangle,
   Building2,
-  Phone,
   Image as ImageIcon,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,45 +20,41 @@ import {
   useGetSellerDashboardStatsQuery,
   useUpdateSellerProfileMutation,
 } from "@/redux";
-import { SelectedMediaPayload } from "@/types";
+import type { ISeller, SelectedMediaPayload } from "@/types";
 import { getApiErrorMessage } from "@/services/api";
 import { toast } from "sonner";
 
-export default function SellerSettingsPage() {
-  const { data: dashboard, isLoading, refetch } = useGetSellerDashboardStatsQuery();
+function SellerSettingsForm({
+  profile,
+  onSaved,
+}: {
+  profile?: ISeller;
+  onSaved: () => void;
+}) {
   const [updateProfile, { isLoading: isUpdating }] = useUpdateSellerProfileMutation();
 
-  const profile = dashboard?.profile;
+  // Form states initialized cleanly from profile (component remounts via key on save)
+  const [storeName, setStoreName] = useState(profile?.storeName || "");
+  const [storeSlug, setStoreSlug] = useState(profile?.storeSlug || "");
+  const [phone, setPhone] = useState(profile?.phone || "");
+  const [businessAddress, setBusinessAddress] = useState(profile?.businessAddress || "");
+  const [bankAccountDetails, setBankAccountDetails] = useState(profile?.bankAccountDetails || "");
+  const [storeLogo, setStoreLogo] = useState<string | null>(profile?.storeLogo || null);
+  const [storeBanner, setStoreBanner] = useState<string | null>(profile?.storeBanner || null);
 
-  // Form states
-  const [storeName, setStoreName] = useState("");
-  const [storeSlug, setStoreSlug] = useState("");
-  const [phone, setPhone] = useState("");
-  const [businessAddress, setBusinessAddress] = useState("");
-  const [bankAccountDetails, setBankAccountDetails] = useState("");
-  const [storeLogo, setStoreLogo] = useState<string | null>(null);
-  const [storeBanner, setStoreBanner] = useState<string | null>(null);
+  // Marketing Pixels & Server-Side CAPI / GA4
+  const [metaPixelId, setMetaPixelId] = useState(profile?.metaPixelId || "");
+  const [metaCapiToken, setMetaCapiToken] = useState(profile?.metaCapiToken || "");
+  const [metaTestEventCode, setMetaTestEventCode] = useState(profile?.metaTestEventCode || "");
+  const [gaMeasurementId, setGaMeasurementId] = useState(profile?.gaMeasurementId || "");
+  const [gaApiSecret, setGaApiSecret] = useState(profile?.gaApiSecret || "");
 
   // Vacation / Holiday Mode
-  const [isHolidayMode, setIsHolidayMode] = useState(false);
-  const [holidayMessage, setHolidayMessage] = useState("");
+  const [isHolidayMode, setIsHolidayMode] = useState(Boolean(profile?.isHolidayMode));
+  const [holidayMessage, setHolidayMessage] = useState(profile?.holidayMessage || "");
 
   // Media Library Modal states
   const [mediaTarget, setMediaTarget] = useState<"logo" | "banner" | null>(null);
-
-  useEffect(() => {
-    if (profile) {
-      setStoreName(profile.storeName || "");
-      setStoreSlug(profile.storeSlug || "");
-      setPhone(profile.phone || "");
-      setBusinessAddress(profile.businessAddress || "");
-      setBankAccountDetails(profile.bankAccountDetails || "");
-      setStoreLogo(profile.storeLogo || null);
-      setStoreBanner(profile.storeBanner || null);
-      setIsHolidayMode(Boolean(profile.isHolidayMode));
-      setHolidayMessage(profile.holidayMessage || "");
-    }
-  }, [profile]);
 
   const handleMediaSelect = (item: SelectedMediaPayload) => {
     if (!item) return;
@@ -79,6 +74,18 @@ export default function SellerSettingsPage() {
       return;
     }
 
+    const trimmedPixelId = metaPixelId.trim();
+    if (trimmedPixelId && !/^\d{10,20}$/.test(trimmedPixelId)) {
+      toast.error("Meta Pixel ID must be 10 to 20 numeric digits");
+      return;
+    }
+
+    const trimmedGaId = gaMeasurementId.trim();
+    if (trimmedGaId && !/^G-[A-Z0-9]{6,16}$/i.test(trimmedGaId)) {
+      toast.error("GA4 Measurement ID must follow the format G-XXXXXXXXXX");
+      return;
+    }
+
     try {
       await updateProfile({
         storeName: storeName.trim(),
@@ -90,23 +97,19 @@ export default function SellerSettingsPage() {
         storeBanner,
         isHolidayMode,
         holidayMessage: isHolidayMode ? holidayMessage.trim() || null : null,
+        metaPixelId: trimmedPixelId || null,
+        metaCapiToken: metaCapiToken.trim() || null,
+        metaTestEventCode: metaTestEventCode.trim() || null,
+        gaMeasurementId: trimmedGaId ? trimmedGaId.toUpperCase() : null,
+        gaApiSecret: gaApiSecret.trim() || null,
       }).unwrap();
 
       toast.success("Store settings updated successfully!");
-      refetch();
+      onSaved();
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     }
   };
-
-  if (isLoading) {
-    return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-20 bg-card rounded-2xl border border-border" />
-        <div className="h-96 bg-card rounded-2xl border border-border" />
-      </div>
-    );
-  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 pb-12">
@@ -327,6 +330,96 @@ export default function SellerSettingsPage() {
         </div>
       </div>
 
+      {/* Marketing Pixels & Server-Side Tracking */}
+      <div className="p-5 rounded-2xl bg-card border border-border space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+            <Activity className="h-4 w-4 text-brand-500" />
+            <span>Marketing Pixels & Server-Side Tracking (Meta + GA4)</span>
+          </div>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-500">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Tokens stored privately for CAPI / Measurement Protocol
+          </span>
+        </div>
+
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Connect your own Meta Pixel and Google Analytics 4 property to measure ad performance. Events fire strictly for your products, store views, and your vendor sub-order purchases (isolated via <code className="font-mono text-[11px]">trackSingle</code> and server-side deduplication).
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">
+              Meta (Facebook) Pixel ID
+            </label>
+            <input
+              type="text"
+              value={metaPixelId}
+              onChange={(e) => setMetaPixelId(e.target.value)}
+              placeholder="e.g. 123456789012345"
+              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono text-foreground focus:outline-none focus:border-brand-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">
+              GA4 Measurement ID
+            </label>
+            <input
+              type="text"
+              value={gaMeasurementId}
+              onChange={(e) => setGaMeasurementId(e.target.value)}
+              placeholder="e.g. G-XXXXXXXXXX"
+              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono text-foreground focus:outline-none focus:border-brand-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">
+              Meta Conversions API (CAPI) Access Token
+            </label>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={metaCapiToken}
+              onChange={(e) => setMetaCapiToken(e.target.value)}
+              placeholder="EAA..."
+              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono text-foreground focus:outline-none focus:border-brand-500"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Never exposed to browsers. Sends SHA-256 hashed Purchase & funnel events directly from our server.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-foreground mb-1">
+              GA4 Measurement Protocol API Secret
+            </label>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={gaApiSecret}
+              onChange={(e) => setGaApiSecret(e.target.value)}
+              placeholder="Server-side GA4 secret"
+              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono text-foreground focus:outline-none focus:border-brand-500"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-foreground mb-1">
+              Meta Test Event Code (Optional for Events Manager Debugging)
+            </label>
+            <input
+              type="text"
+              value={metaTestEventCode}
+              onChange={(e) => setMetaTestEventCode(e.target.value)}
+              placeholder="TEST12345 (clear when live)"
+              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-mono text-foreground focus:outline-none focus:border-brand-500"
+            />
+          </div>
+        </div>
+      </div>
+
       {/* Payout & Financial Account Details */}
       <div className="p-5 rounded-2xl bg-card border border-border space-y-4">
         <div className="flex items-center gap-2 text-sm font-bold text-foreground border-b border-border pb-3">
@@ -361,5 +454,28 @@ export default function SellerSettingsPage() {
         />
       )}
     </form>
+  );
+}
+
+export default function SellerSettingsPage() {
+  const { data: dashboard, isLoading, refetch } = useGetSellerDashboardStatsQuery();
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-20 bg-card rounded-2xl border border-border" />
+        <div className="h-96 bg-card rounded-2xl border border-border" />
+      </div>
+    );
+  }
+
+  const profile = dashboard?.profile;
+
+  return (
+    <SellerSettingsForm
+      key={`${profile?.id || "empty"}-${profile?.updatedAt || ""}`}
+      profile={profile}
+      onSaved={() => void refetch()}
+    />
   );
 }

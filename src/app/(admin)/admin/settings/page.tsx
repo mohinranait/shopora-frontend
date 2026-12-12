@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 import { ImageUploadField } from "@/components/media/ImageUploadField";
 import {
-  useGetWebsiteSettingsQuery,
+  useGetAdminWebsiteSettingsQuery,
   useUpdateWebsiteSettingsMutation,
 } from "@/redux";
 import type { IWebsiteSettings } from "@/types";
@@ -831,7 +831,64 @@ function SettingsFormContent({
                         className="border-border bg-background font-mono text-foreground placeholder:text-muted-foreground focus-visible:ring-brand"
                       />
                     </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ga_api_secret" className="text-xs font-semibold text-foreground">
+                        GA4 Measurement Protocol API Secret
+                      </Label>
+                      <Input
+                        id="ga_api_secret"
+                        type="password"
+                        autoComplete="new-password"
+                        value={formData.ga_api_secret || ""}
+                        onChange={(e) => handleChange("ga_api_secret", e.target.value)}
+                        placeholder="Server-side GA4 API secret (never exposed publicly)"
+                        className="border-border bg-background font-mono text-foreground placeholder:text-muted-foreground focus-visible:ring-brand"
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        Enables server-to-server GA4 purchase events after order commit.
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="facebook_capi_token" className="text-xs font-semibold text-foreground">
+                        Meta Conversions API (CAPI) Access Token
+                      </Label>
+                      <Input
+                        id="facebook_capi_token"
+                        type="password"
+                        autoComplete="new-password"
+                        value={formData.facebook_capi_token || ""}
+                        onChange={(e) => handleChange("facebook_capi_token", e.target.value)}
+                        placeholder="EAA..."
+                        className="border-border bg-background font-mono text-foreground placeholder:text-muted-foreground focus-visible:ring-brand"
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        Stored privately on the server for deduplicated Browser + Server events.
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="facebook_test_event_code" className="text-xs font-semibold text-foreground">
+                        Meta Test Event Code (Optional Debugging)
+                      </Label>
+                      <Input
+                        id="facebook_test_event_code"
+                        type="text"
+                        value={formData.facebook_test_event_code || ""}
+                        onChange={(e) => handleChange("facebook_test_event_code", e.target.value)}
+                        placeholder="TEST12345 (clear when live in production)"
+                        className="border-border bg-background font-mono text-foreground placeholder:text-muted-foreground focus-visible:ring-brand"
+                      />
+                    </div>
                   </div>
+
+                  <SettingToggle
+                    label="Enable Multi-Vendor Seller Pixels & GA4"
+                    description="When active, each approved seller's own Meta Pixel / CAPI and GA4 Measurement ID will receive scoped events only for their products and sub-orders."
+                    checked={formData.enable_vendor_pixels !== false}
+                    onChange={(v) => handleChange("enable_vendor_pixels", v)}
+                  />
                 </div>
               )}
 
@@ -960,7 +1017,7 @@ function SettingsFormContent({
 }
 
 export default function AdminSettingsPage() {
-  const { data, isLoading, isError, refetch } = useGetWebsiteSettingsQuery(undefined, {
+  const { data, isLoading, isError, refetch } = useGetAdminWebsiteSettingsQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
 

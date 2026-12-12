@@ -14,6 +14,7 @@ import {
   AddToCartInput,
 } from "@/redux/slices/cartSlice";
 import type { ICartItem } from "@/types";
+import { trackAddToCart } from "@/lib/tracking";
 
 type CartStatus = "loading" | "ready" | "error";
 
@@ -104,6 +105,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                         storeSlug: p.seller.storeSlug,
                         storeLogo: p.seller.storeLogo || null,
                         isVerified: p.seller.isVerified,
+                        metaPixelId: p.seller.metaPixelId ?? null,
+                        gaMeasurementId: p.seller.gaMeasurementId ?? null,
                       }
                     : null,
                   unitPrice: payload.unitPrice ?? p.basePrice,
@@ -118,6 +121,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
 
         dispatch(reduxAddToCart(payload));
+
+        const trackedPrice = payload.variant?.price ?? payload.unitPrice ?? payload.product?.basePrice ?? 0;
+        trackAddToCart({
+          id: String(payload.productId),
+          name: payload.name || payload.product?.name || "Product",
+          variant: payload.variant?.title || null,
+          price: trackedPrice,
+          quantity: payload.quantity ?? 1,
+          seller: payload.seller
+            ? {
+                id: payload.seller.id,
+                storeName: payload.seller.storeName,
+                metaPixelId: payload.seller.metaPixelId ?? null,
+                gaMeasurementId: payload.seller.gaMeasurementId ?? null,
+              }
+            : null,
+        });
 
         if (!options.silent) {
           const displayName = payload.name || payload.product?.name || "item";

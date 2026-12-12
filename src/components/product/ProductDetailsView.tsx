@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { ShoppingBag, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { IProductItem, IProductVariantItem } from "@/types";
@@ -11,6 +11,7 @@ import { ProductBundleCard } from "./ProductBundleCard";
 import { RelatedProducts } from "./RelatedProducts";
 import { formatTaka } from "@/lib/money";
 import { doesVariantMatchOption, resolveUseMediaUrl } from "@/lib/swatches";
+import { trackViewProduct } from "@/lib/tracking";
 
 interface ProductDetailsViewProps {
   product: IProductItem;
@@ -36,6 +37,31 @@ export function ProductDetailsView({
   );
 
   const tabsRef = useRef<HTMLDivElement | null>(null);
+  const trackedProductIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!product?.id || trackedProductIdRef.current === product.id) return;
+    trackedProductIdRef.current = product.id;
+
+    const initialPrice = activeVariant ? activeVariant.price : product.basePrice;
+    trackViewProduct({
+      id: product.id,
+      name: product.name,
+      sku: product.sku,
+      category: product.category?.name || null,
+      variant: activeVariant?.title || null,
+      price: initialPrice,
+      quantity: 1,
+      seller: product.seller
+        ? {
+            id: product.seller.id,
+            storeName: product.seller.storeName,
+            metaPixelId: product.seller.metaPixelId ?? null,
+            gaMeasurementId: product.seller.gaMeasurementId ?? null,
+          }
+        : null,
+    });
+  }, [product, activeVariant]);
 
   const handleJumpToReviews = () => {
     setActiveTab("reviews");

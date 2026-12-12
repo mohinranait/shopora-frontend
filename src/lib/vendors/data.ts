@@ -18,6 +18,8 @@ export interface IPublicStore {
   storeDescription: string | null;
   businessAddress: string | null;
   isVerified: boolean;
+  metaPixelId?: string | null;
+  gaMeasurementId?: string | null;
   createdAt: string;
   productCount: number;
   totalSold: number;

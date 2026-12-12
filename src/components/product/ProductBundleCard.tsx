@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useGetProductBundleQuery, useAppDispatch, addToCart, openCartDrawer } from "@/redux";
 import { toast } from "sonner";
 import { formatTaka } from "@/lib/money";
+import { trackAddToCart } from "@/lib/tracking";
 
 interface ProductBundleCardProps {
   productId: string;
@@ -69,6 +70,12 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
         },
       })
     );
+    trackAddToCart({
+      id: mainProduct.id,
+      name: mainProduct.name,
+      price: mainProduct.basePrice,
+      quantity: 1,
+    });
 
     // 2. Add Selected Companion Products
     activeCompanions.forEach((companion) => {
@@ -88,6 +95,12 @@ export function ProductBundleCard({ productId }: ProductBundleCardProps) {
           },
         })
       );
+      trackAddToCart({
+        id: companion.id,
+        name: companion.name,
+        price: companion.basePrice,
+        quantity: 1,
+      });
     });
 
     toast.success(

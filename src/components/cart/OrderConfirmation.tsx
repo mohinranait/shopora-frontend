@@ -1,19 +1,15 @@
 "use client";
 
-import React, { useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { CheckCircle2, Copy, MapPin, Package, PackageSearch, Phone, ShoppingBag } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
+import type { IPlacedOrder } from "@/types";
+import { trackOrderPurchase } from "@/lib/tracking";
 import { formatTaka } from "./CartParts";
 
-interface StoredOrder {
-  orderNumber: string;
-  totalAmount: number;
-  subtotal: number;
-  discount: number;
-  shippingFee: number;
-  paymentMethod: string;
+interface StoredOrder extends IPlacedOrder {
   itemCount?: number;
   phone?: string;
   address?: string;
@@ -44,6 +40,13 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
   } catch {
     order = null;
   }
+
+  const trackedOrderRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!order?.orderNumber || trackedOrderRef.current === order.orderNumber) return;
+    trackedOrderRef.current = order.orderNumber;
+    trackOrderPurchase(order);
+  }, [order]);
 
   const copy = () => {
     navigator.clipboard?.writeText(orderNumber).then(

@@ -7,6 +7,7 @@ import { getStore, type IPublicStore } from "@/lib/vendors/data";
 import { parseProductQuery } from "@/lib/products/query";
 import { ProductCatalog, ProductCatalogSkeleton } from "@/components/products/ProductCatalog";
 import { StoreLogo, compactNumber, storeGradient } from "@/components/vendors/VendorCard";
+import { StoreViewTracker } from "@/components/tracking/StoreViewTracker";
 
 type Params = Promise<{ slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -124,6 +125,12 @@ async function StoreView({ params, searchParams }: { params: Params; searchParam
 
   return (
     <>
+      <StoreViewTracker
+        storeId={store.id}
+        storeName={store.storeName}
+        metaPixelId={store.metaPixelId}
+        gaMeasurementId={store.gaMeasurementId}
+      />
       <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-xs text-slate-500">
         <Link href="/" className="transition hover:text-brand">
           Home

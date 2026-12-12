@@ -9,6 +9,12 @@ export const settingsApiSlice = baseApi.injectEndpoints({
       providesTags: ["Settings"],
     }),
 
+    getAdminWebsiteSettings: builder.query<IWebsiteSettings, void>({
+      query: () => "/settings/admin",
+      transformResponse: (res: IApiResponse<IWebsiteSettings>) => res.data,
+      providesTags: ["Settings"],
+    }),
+
     updateWebsiteSettings: builder.mutation<IWebsiteSettings, Partial<IWebsiteSettings>>({
       query: (body) => ({
         url: "/settings",
@@ -23,5 +29,6 @@ export const settingsApiSlice = baseApi.injectEndpoints({
 
 export const {
   useGetWebsiteSettingsQuery,
+  useGetAdminWebsiteSettingsQuery,
   useUpdateWebsiteSettingsMutation,
 } = settingsApiSlice;

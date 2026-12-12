@@ -85,7 +85,17 @@ export interface IProductItem {
   brandId?: string | null;
   brand?: { id: string; name: string; slug: string; logo?: string | IUseMediaItem | null } | null;
   sellerId?: string | null;
-  seller?: { id: string; storeName: string; storeSlug: string; logo?: string | IUseMediaItem | null; storeLogo?: string | null; isVerified?: boolean; name?: string } | null;
+  seller?: {
+    id: string;
+    storeName: string;
+    storeSlug: string;
+    logo?: string | IUseMediaItem | null;
+    storeLogo?: string | null;
+    isVerified?: boolean;
+    name?: string;
+    metaPixelId?: string | null;
+    gaMeasurementId?: string | null;
+  } | null;
   isPlatformOwned: boolean;
   approvalStatus: ProductApprovalStatus;
   rejectionReason?: string | null;
