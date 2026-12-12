@@ -1,10 +1,20 @@
-export type AttributeDisplayType = "SELECT" | "COLOR" | "BUTTON" | "RADIO" | "TEXT";
+import type { IUseMediaItem } from "./media.type";
+
+export type AttributeDisplayType =
+  | "SELECT"
+  | "COLOR"
+  | "IMAGE_SWATCH"
+  | "BUTTON"
+  | "RADIO"
+  | "TEXT";
 
 export interface IAttributeValue {
   id: string;
   attributeId: string;
   value: string;
   colorCode?: string | null;
+  imageId?: string | null;
+  image?: IUseMediaItem | null;
   displayOrder: number;
   createdAt?: string;
 }
@@ -54,7 +64,12 @@ export interface ICreateAttributePayload {
   description?: string;
   displayOrder?: number;
   isActive?: boolean;
-  values?: Array<{ value: string; colorCode?: string; displayOrder?: number }>;
+  values?: Array<{
+    value: string;
+    colorCode?: string | null;
+    imageId?: string | null;
+    displayOrder?: number;
+  }>;
 }
 
 export interface IUpdateAttributePayload {
@@ -67,13 +82,15 @@ export interface IUpdateAttributePayload {
 
 export interface ICreateAttributeValuePayload {
   value: string;
-  colorCode?: string;
+  colorCode?: string | null;
+  imageId?: string | null;
   displayOrder?: number;
 }
 
 export interface IUpdateAttributeValuePayload {
   value?: string;
-  colorCode?: string;
+  colorCode?: string | null;
+  imageId?: string | null;
   displayOrder?: number;
 }
 

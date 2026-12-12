@@ -56,6 +56,9 @@ export interface IProductSelectedAttributeValue {
   attributeValueId: string | null;
   value: string;
   colorCode?: string | null;
+  swatchImageId?: string | null;
+  swatchImage?: IUseMediaItem | null;
+  image?: IUseMediaItem | null;
   customValue?: string | null;
 }
 
@@ -126,6 +129,7 @@ export interface IProductSelectedAttributeInput {
   attributeId: string;
   isVariation?: boolean;
   values: Array<string | number>;
+  swatchImages?: Record<string, string | null>;
 }
 
 export interface IProductVariantInput {

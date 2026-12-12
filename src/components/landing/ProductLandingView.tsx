@@ -37,13 +37,13 @@ import type {
   IOrderQuote,
   IProductItem,
   IReviewItem,
-  IUseMediaItem,
   PaymentMethod,
 } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 import { useGetProductReviewsQuery } from "@/redux/api/reviewApi";
 import { CartApiError, cartApi } from "@/lib/cart/api";
 import { formatTaka } from "@/lib/money";
+import { doesVariantMatchOption, resolveUseMediaUrl } from "@/lib/swatches";
 import {
   Carousel,
   CarouselContent,
@@ -127,29 +127,32 @@ const landingOrderSchema = z.object({
 type LandingOrderForm = z.input<typeof landingOrderSchema>;
 type LandingOrderValues = z.output<typeof landingOrderSchema>;
 
-function resolveUseMediaUrl(value: string | IUseMediaItem | null | undefined): string | null {
-  if (!value) return null;
-  if (typeof value === "string") return value.trim() || null;
-  return value.media?.url || null;
-}
-
 function collectProductImages(product: IProductItem): string[] {
   const list: string[] = [];
+  const pushUnique = (url: string | null | undefined) => {
+    if (url && !list.includes(url)) list.push(url);
+  };
 
-  const mainUrl = resolveUseMediaUrl(product.mainImage);
-  if (mainUrl) list.push(mainUrl);
+  pushUnique(resolveUseMediaUrl(product.mainImage));
 
   if (Array.isArray(product.images)) {
     for (const img of product.images) {
-      const url = img.url || resolveUseMediaUrl(img.image);
-      if (url && !list.includes(url)) list.push(url);
+      pushUnique(img.url || resolveUseMediaUrl(img.image));
     }
   }
 
   if (Array.isArray(product.variants)) {
     for (const variant of product.variants) {
-      const url = resolveUseMediaUrl(variant.image);
-      if (url && !list.includes(url)) list.push(url);
+      pushUnique(resolveUseMediaUrl(variant.image));
+    }
+  }
+
+  if (Array.isArray(product.selectedAttributes)) {
+    for (const attr of product.selectedAttributes) {
+      for (const val of attr.values ?? []) {
+        pushUnique(resolveUseMediaUrl(val.swatchImage));
+        pushUnique(resolveUseMediaUrl(val.image));
+      }
     }
   }
 
@@ -158,6 +161,30 @@ function collectProductImages(product: IProductItem): string[] {
   }
 
   return list;
+}
+
+function resolveVariantRowImage(
+  product: IProductItem,
+  variant: NonNullable<IProductItem["variants"]>[number],
+  fallbackImage: string
+): string {
+  const direct = resolveUseMediaUrl(variant.image);
+  if (direct) return direct;
+
+  if (Array.isArray(product.selectedAttributes)) {
+    for (const attr of product.selectedAttributes) {
+      const attrName = attr.name || "Option";
+      for (const val of attr.values ?? []) {
+        if (doesVariantMatchOption(variant, attrName, val)) {
+          const swatchUrl =
+            resolveUseMediaUrl(val.swatchImage) || resolveUseMediaUrl(val.image);
+          if (swatchUrl) return swatchUrl;
+        }
+      }
+    }
+  }
+
+  return fallbackImage;
 }
 
 function buildSelectableRows(product: IProductItem, fallbackImage: string): SelectableVariantRow[] {
@@ -172,7 +199,7 @@ function buildSelectableRows(product: IProductItem, fallbackImage: string): Sele
       price: Number(v.price ?? product.basePrice),
       comparePrice: v.comparePrice ?? product.comparePrice ?? null,
       stock: Number(v.stock ?? 0),
-      image: resolveUseMediaUrl(v.image) || fallbackImage,
+      image: resolveVariantRowImage(product, v, fallbackImage),
       attributes: v.attributes ?? null,
       isDefault: Boolean(v.isDefault),
     }));

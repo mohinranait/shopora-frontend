@@ -21,8 +21,26 @@ import { useWishlist } from "@/hooks/useWishlist";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
-import { IProductItem, IProductVariantItem } from "@/types";
+import { IProductItem, IProductSelectedAttributeValue, IProductVariantItem } from "@/types";
 import { formatTaka } from "@/lib/money";
+import {
+  doesVariantMatchOption,
+  isVisualSwatchAttribute,
+  resolveOptionSwatchDisplay,
+} from "@/lib/swatches";
+
+function extractVariantAttributesMap(
+  variant: IProductVariantItem | null | undefined
+): Record<string, string> {
+  if (!variant) return {};
+  const map: Record<string, string> = variant.attributes ? { ...variant.attributes } : {};
+  for (const av of variant.attributeValues || []) {
+    if (av.attributeName && av.value && !map[av.attributeName]) {
+      map[av.attributeName] = av.value;
+    }
+  }
+  return map;
+}
 
 interface ProductInfoProps {
   product: IProductItem;
@@ -65,36 +83,60 @@ export function ProductInfo({
 
   const isOutOfStock = currentStock <= 0;
 
-  // Track currently chosen attribute values (e.g. { Color: "Jet Black", "Strap Material": "Magnetic Metal Mesh" })
+  // Track currently chosen attribute values (e.g. { Color: "212-BERRY", Size: "M" })
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>(() => {
-    if (activeVariant?.attributes) {
-      return activeVariant.attributes;
-    }
-    // Default to first variant's attributes if available
-    if (product.variants && product.variants.length > 0 && product.variants[0].attributes) {
-      return product.variants[0].attributes;
+    const initialMap = extractVariantAttributesMap(activeVariant);
+    if (Object.keys(initialMap).length > 0) return initialMap;
+    if (product.variants && product.variants.length > 0) {
+      return extractVariantAttributesMap(product.variants[0]);
     }
     return {};
   });
 
-  // Handle attribute value click and resolve matching variant
-  const handleSelectAttribute = (attrName: string, val: string) => {
-    const updated = { ...selectedAttributes, [attrName]: val };
-    setSelectedAttributes(updated);
+  // Handle attribute option click and resolve matching variant (with smart in-stock fallback)
+  const handleSelectAttribute = (
+    attrName: string,
+    valObj: IProductSelectedAttributeValue
+  ) => {
+    const updated = { ...selectedAttributes, [attrName]: valObj.value };
+    const variants = (product.variants || []).filter((v) => v.isActive !== false);
 
-    if (product.variants && product.variants.length > 0) {
-      // Find variant that matches the maximum number of chosen attributes
-      const matchingVariant = product.variants.find((v) => {
-        if (!v.attributes) return false;
-        return Object.entries(updated).every(
-          ([key, value]) => v.attributes?.[key] === value
-        );
-      });
-
-      if (matchingVariant) {
-        onVariantChange(matchingVariant);
-      }
+    if (variants.length === 0) {
+      setSelectedAttributes(updated);
+      return;
     }
+
+    // 1. Try exact match across all selected attribute dimensions
+    const exactMatch = variants.find((v) => {
+      const vMap = extractVariantAttributesMap(v);
+      return Object.entries(updated).every(
+        ([key, value]) =>
+          vMap[key] === value ||
+          (key === attrName && doesVariantMatchOption(v, attrName, valObj))
+      );
+    });
+
+    if (exactMatch) {
+      setSelectedAttributes(updated);
+      onVariantChange(exactMatch);
+      return;
+    }
+
+    // 2. Fallback: find first in-stock variant (or any active variant) matching clicked option
+    const matchingForOption = variants.filter((v) =>
+      doesVariantMatchOption(v, attrName, valObj)
+    );
+    const fallbackVariant =
+      matchingForOption.find((v) => (v.stock ?? 0) > 0) || matchingForOption[0];
+
+    if (fallbackVariant) {
+      const syncedMap = extractVariantAttributesMap(fallbackVariant);
+      setSelectedAttributes({ ...updated, ...syncedMap, [attrName]: valObj.value });
+      onVariantChange(fallbackVariant);
+      return;
+    }
+
+    setSelectedAttributes(updated);
   };
 
   const handleQuantityChange = (delta: number) => {
@@ -214,7 +256,7 @@ export function ProductInfo({
 
       {/* 2. Brand & SKU & Stock Status Badge */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {product.brand && (
             <Link
               href={`/products?brand=${product.brand.slug}`}
@@ -224,6 +266,11 @@ export function ProductInfo({
             </Link>
           )}
           <span className="text-xs text-slate-400 font-mono">SKU: {currentSku}</span>
+          {activeVariant?.barcode && (
+            <span className="text-xs text-slate-400 font-mono">
+              • Barcode: {activeVariant.barcode}
+            </span>
+          )}
         </div>
 
         {/* Stock Status */}
@@ -310,61 +357,174 @@ export function ProductInfo({
           {product.selectedAttributes.map((attr) => {
             const attrName = attr.name || "Option";
             const selectedVal = selectedAttributes[attrName];
-            const isColorType = attr.type === "COLOR" || attrName.toLowerCase().includes("color");
+            const isVisualAttr = isVisualSwatchAttribute(attr.type, attrName);
+
+            const optionEntries = attr.values.map((valObj) => {
+              const swatch = resolveOptionSwatchDisplay(product, attr, valObj);
+
+              // Check if this option is in stock with the user's OTHER selected attributes
+              const otherSelections = Object.entries(selectedAttributes).filter(
+                ([k]) => k !== attrName
+              );
+              const isAvailableWithCurrentSelection =
+                swatch.matchingVariants.length === 0
+                  ? swatch.hasInStockVariant
+                  : otherSelections.length === 0
+                  ? swatch.hasInStockVariant
+                  : swatch.matchingVariants.some((v) => {
+                      if ((v.stock ?? 0) <= 0) return false;
+                      const vMap = extractVariantAttributesMap(v);
+                      return otherSelections.every(([k, selectedV]) => vMap[k] === selectedV);
+                    });
+
+              return { valObj, swatch, isAvailableWithCurrentSelection };
+            });
+
+            // Only visual attributes (Color, Image Swatch, Pattern, Shade, Print) render image cards;
+            // Size, Storage, Weight, etc. always stay clean option pills.
+            const useImageSwatchCards =
+              isVisualAttr &&
+              optionEntries.some((entry) => Boolean(entry.swatch.imageUrl));
 
             return (
-              <div key={attr.attributeId} className="space-y-2">
+              <div key={attr.attributeId} className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-slate-800 uppercase tracking-wider">
-                    {attrName}: <span className="font-semibold text-brand-deep normal-case">{selectedVal}</span>
+                    Select {attrName}:{" "}
+                    <span className="font-semibold text-brand-deep normal-case">
+                      {selectedVal || "Choose an option"}
+                    </span>
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {attr.values.map((valObj) => {
-                    const valueStr = valObj.value;
-                    const isSelected = selectedVal === valueStr;
-                    const colorHex = valObj.colorCode;
+                {useImageSwatchCards ? (
+                  <div className="flex flex-wrap gap-2.5 sm:gap-3">
+                    {optionEntries.map(({ valObj, swatch }) => {
+                      const valueStr = valObj.value;
+                      const isSelected = selectedVal === valueStr;
 
-                    if (isColorType && colorHex) {
                       return (
                         <button
                           key={valObj.attributeValueId ?? valueStr}
                           type="button"
-                          onClick={() => handleSelectAttribute(attrName, valueStr)}
-                          title={`${attrName}: ${valueStr}`}
-                          className={`relative flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                            isSelected
-                              ? "border-brand-deep bg-sky-50/70 text-slate-900"
-                              : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+                          aria-pressed={isSelected}
+                          title={
+                            swatch.hasInStockVariant
+                              ? valueStr
+                              : `${valueStr} (Out of stock)`
+                          }
+                          onClick={() => handleSelectAttribute(attrName, valObj)}
+                          className={`group flex w-10 sm:w-12 flex-col items-center gap-1.5 cursor-pointer text-center ${
+                            !swatch.hasInStockVariant ? "opacity-55" : ""
                           }`}
                         >
                           <span
-                            className="h-3.5 w-3.5 rounded-full border border-slate-300 shrink-0"
-                            style={{ backgroundColor: colorHex }}
-                          />
-                          <span>{valueStr}</span>
-                          {isSelected && <Check className="h-3.5 w-3.5 text-brand-deep ml-0.5" />}
+                            className={`relative block w-full rounded-md border bg-white p-1 transition-all duration-150 ${
+                              isSelected
+                                ? "border-brand-deep ring-1 ring-brand-deep"
+                                : "border-slate-200 group-hover:border-slate-400"
+                            }`}
+                          >
+                            <span className="block aspect-square w-full overflow-hidden rounded-xs bg-slate-50">
+                              {swatch.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={swatch.imageUrl}
+                                  alt={valueStr}
+                                  loading="lazy"
+                                  className="h-full w-full object-cover rounded transition-transform duration-200 group-hover:scale-105"
+                                />
+                              ) : swatch.colorCode ? (
+                                <span
+                                  className="block h-full w-full rounded-xs"
+                                  style={{ backgroundColor: swatch.colorCode }}
+                                />
+                              ) : (
+                                <span className="flex h-full w-full items-center justify-center px-1 text-[10px] font-bold text-slate-600">
+                                  {valueStr.slice(0, 4)}
+                                </span>
+                              )}
+                            </span>
+
+                            {isSelected && (
+                              <span className="absolute -top-1.5 -right-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-brand-deep text-white">
+                                <Check className="h-2.5 w-2.5 stroke-3" />
+                              </span>
+                            )}
+                          </span>
+
+                          <span
+                            className={`w-full line-clamp-2 wrap-break-word text-[11px] leading-tight ${
+                              isSelected
+                                ? "font-semibold text-slate-900"
+                                : "text-slate-600"
+                            }`}
+                          >
+                            {valueStr}
+                          </span>
                         </button>
                       );
-                    }
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {optionEntries.map(({ valObj, swatch, isAvailableWithCurrentSelection }) => {
+                      const valueStr = valObj.value;
+                      const isSelected = selectedVal === valueStr;
 
-                    return (
-                      <button
-                        key={valObj.attributeValueId ?? valueStr}
-                        type="button"
-                        onClick={() => handleSelectAttribute(attrName, valueStr)}
-                        className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                          isSelected
-                            ? "border-brand-deep bg-brand-deep text-white"
-                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50"
-                        }`}
-                      >
-                        {valueStr}
-                      </button>
-                    );
-                  })}
-                </div>
+                      if (isVisualAttr && swatch.colorCode) {
+                        return (
+                          <button
+                            key={valObj.attributeValueId ?? valueStr}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => handleSelectAttribute(attrName, valObj)}
+                            title={`${attrName}: ${valueStr}`}
+                            className={`relative flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                              isSelected
+                                ? "border-brand-deep bg-sky-50/70 text-slate-900"
+                                : isAvailableWithCurrentSelection
+                                ? "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+                                : "border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-slate-400"
+                            }`}
+                          >
+                            <span
+                              className="h-3.5 w-3.5 rounded-full border border-slate-300 shrink-0"
+                              style={{ backgroundColor: swatch.colorCode }}
+                            />
+                            <span>{valueStr}</span>
+                            {isSelected && <Check className="h-3.5 w-3.5 text-brand-deep ml-0.5" />}
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <button
+                          key={valObj.attributeValueId ?? valueStr}
+                          type="button"
+                          aria-pressed={isSelected}
+                          title={
+                            isAvailableWithCurrentSelection
+                              ? `${attrName}: ${valueStr}`
+                              : swatch.hasInStockVariant
+                              ? `${valueStr} (available in another ${product.selectedAttributes?.find((a) => (a.name || "Option") !== attrName)?.name || "option"})`
+                              : `${valueStr} (Out of stock)`
+                          }
+                          onClick={() => handleSelectAttribute(attrName, valObj)}
+                          className={`rounded-md border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                            isSelected
+                              ? "border-brand-deep bg-brand-deep text-white"
+                              : isAvailableWithCurrentSelection
+                              ? "border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50"
+                              : "border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-slate-400"
+                          }`}
+                        >
+                          {valueStr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}

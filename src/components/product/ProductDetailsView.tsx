@@ -10,6 +10,7 @@ import { ProductDetailsTabs } from "./ProductDetailsTabs";
 import { ProductBundleCard } from "./ProductBundleCard";
 import { RelatedProducts } from "./RelatedProducts";
 import { formatTaka } from "@/lib/money";
+import { doesVariantMatchOption, resolveUseMediaUrl } from "@/lib/swatches";
 
 interface ProductDetailsViewProps {
   product: IProductItem;
@@ -46,6 +47,24 @@ export function ProductDetailsView({
   const currentPrice = activeVariant ? activeVariant.price : product.basePrice;
   const isOutOfStock = (activeVariant ? activeVariant.stock : product.stock) <= 0;
 
+  // Resolve active variant image with automatic fallback to matching option swatch photo
+  const activeVariantImage = (() => {
+    const direct = resolveUseMediaUrl(activeVariant?.image);
+    if (direct) return direct;
+    if (!activeVariant || !product.selectedAttributes) return null;
+    for (const attr of product.selectedAttributes) {
+      const attrName = attr.name || "Option";
+      for (const val of attr.values) {
+        if (doesVariantMatchOption(activeVariant, attrName, val)) {
+          const swatchUrl =
+            resolveUseMediaUrl(val.swatchImage) || resolveUseMediaUrl(val.image);
+          if (swatchUrl) return swatchUrl;
+        }
+      }
+    }
+    return null;
+  })();
+
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 pb-24 sm:py-8 sm:pb-12 space-y-8 sm:space-y-10">
       {/* Top 2-Column Product Showcase (Gallery + Details) */}
@@ -54,11 +73,7 @@ export function ProductDetailsView({
         <div className="lg:col-span-6 xl:col-span-5 max-w-lg lg:max-w-max lg:sticky top-24">
           <ProductGallery
             product={product}
-            selectedVariantImage={
-              typeof activeVariant?.image === "string"
-                ? activeVariant.image
-                : activeVariant?.image?.media?.url ?? null
-            }
+            selectedVariantImage={activeVariantImage}
           />
         </div>
 

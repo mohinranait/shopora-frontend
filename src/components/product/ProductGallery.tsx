@@ -3,44 +3,42 @@
 import React, { useState, useMemo } from "react";
 import { Heart, Share2, ZoomIn, Check, Truck, Flame } from "lucide-react";
 import { toast } from "sonner";
-import { IProductItem, IUseMediaItem } from "@/types";
+import { IProductItem } from "@/types";
+import { resolveUseMediaUrl } from "@/lib/swatches";
 
 interface ProductGalleryProps {
   product: IProductItem;
   selectedVariantImage?: string | null;
 }
 
-function resolveMediaUrl(val: string | IUseMediaItem | null | undefined): string | null {
-  if (!val) return null;
-  if (typeof val === "string") return val;
-  return val.media?.url ?? null;
-}
-
 export function ProductGallery({ product, selectedVariantImage }: ProductGalleryProps) {
-  // Aggregate all unique available images (main, secondary gallery, variants)
+  // Aggregate all unique available images (main, secondary gallery, variants, swatch photos)
   const allImages = useMemo(() => {
     const list: string[] = [];
+    const pushUnique = (u: string | null | undefined) => {
+      if (u && !list.includes(u)) list.push(u);
+    };
 
-    const mainUrl = resolveMediaUrl(product.mainImage);
-    if (mainUrl) {
-      list.push(mainUrl);
-    }
+    pushUnique(resolveUseMediaUrl(product.mainImage));
 
     if (product.images && Array.isArray(product.images)) {
       product.images.forEach((img) => {
-        const u = resolveMediaUrl(img.image) || img.url;
-        if (u && !list.includes(u)) {
-          list.push(u);
-        }
+        pushUnique(resolveUseMediaUrl(img.image) || img.url);
       });
     }
 
     if (product.variants && Array.isArray(product.variants)) {
       product.variants.forEach((v) => {
-        const u = resolveMediaUrl(v.image);
-        if (u && !list.includes(u)) {
-          list.push(u);
-        }
+        pushUnique(resolveUseMediaUrl(v.image));
+      });
+    }
+
+    if (product.selectedAttributes && Array.isArray(product.selectedAttributes)) {
+      product.selectedAttributes.forEach((attr) => {
+        attr.values?.forEach((val) => {
+          pushUnique(resolveUseMediaUrl(val.swatchImage));
+          pushUnique(resolveUseMediaUrl(val.image));
+        });
       });
     }
 
@@ -49,7 +47,7 @@ export function ProductGallery({ product, selectedVariantImage }: ProductGallery
     }
 
     return list;
-  }, [product.mainImage, product.images, product.variants]);
+  }, [product.mainImage, product.images, product.variants, product.selectedAttributes]);
 
   // User-selected thumbnail override
   const [activeImageOverride, setActiveImageOverride] = useState<string | null>(null);

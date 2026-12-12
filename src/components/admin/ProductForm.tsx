@@ -63,16 +63,23 @@ import { MediaLibraryModal } from "@/components/media/MediaLibraryModal";
 import { CategoryTreeSelector } from "./CategoryTreeSelector";
 import { toast } from "sonner";
 import { formatTaka, roundTaka } from "@/lib/money";
+import { isVisualSwatchAttribute } from "@/lib/swatches";
 
 /* ========================================================================== */
 /* UI Helper Interfaces                                                       */
 /* ========================================================================== */
+
+interface SwatchImageSelection {
+  url: string;
+  imageId: string;
+}
 
 interface SelectedAttrGroup {
   attributeId: string;
   attributeName: string;
   type: string;
   selectedValues: string[];
+  swatchImages: Record<string, SwatchImageSelection>;
 }
 
 interface FormGalleryImage {
@@ -196,21 +203,36 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
 
   // Media Modal Trigger Target
   const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
-  const [mediaTarget, setMediaTarget] = useState<"main" | "gallery" | { variantIndex: number }>("main");
+  const [mediaTarget, setMediaTarget] = useState<
+    "main" | "gallery" | { variantIndex: number } | { swatchAttrId: string; valueId: string }
+  >("main");
 
   // ==========================================
   // Form State: 5. Variable Products (Attributes & Variant Matrix)
   // ==========================================
   const [selectedAttributeGroups, setSelectedAttributeGroups] = useState<SelectedAttrGroup[]>(() => {
     if (!initialData?.selectedAttributes || initialData.selectedAttributes.length === 0) return [];
-    return initialData.selectedAttributes.map((sa) => ({
-      attributeId: String(sa.attributeId),
-      attributeName: sa.name || `Attribute #${sa.attributeId}`,
-      type: sa.type || "SELECT",
-      selectedValues: sa.values
-        .map((v) => v.attributeValueId)
-        .filter((v): v is string => Boolean(v)),
-    }));
+    return initialData.selectedAttributes.map((sa) => {
+      const swatchMap: Record<string, SwatchImageSelection> = {};
+      for (const v of sa.values) {
+        if (v.attributeValueId) {
+          const url = v.swatchImage?.media?.url;
+          const imgId = v.swatchImageId ?? v.swatchImage?.id ?? null;
+          if (url && imgId) {
+            swatchMap[v.attributeValueId] = { url, imageId: imgId };
+          }
+        }
+      }
+      return {
+        attributeId: String(sa.attributeId),
+        attributeName: sa.name || `Attribute #${sa.attributeId}`,
+        type: sa.type || "SELECT",
+        selectedValues: sa.values
+          .map((v) => v.attributeValueId)
+          .filter((v): v is string => Boolean(v)),
+        swatchImages: swatchMap,
+      };
+    });
   });
 
   const [variantRows, setVariantRows] = useState<IProductVariantInput[]>(() => {
@@ -309,8 +331,66 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
         )
       );
       toast.success("Variant image assigned.");
+    } else if (typeof mediaTarget === "object" && "swatchAttrId" in mediaTarget) {
+      const { swatchAttrId, valueId } = mediaTarget;
+      setSelectedAttributeGroups((prev) =>
+        prev.map((g) =>
+          g.attributeId === swatchAttrId
+            ? {
+                ...g,
+                swatchImages: {
+                  ...g.swatchImages,
+                  [valueId]: { url: payload.url, imageId: payload.useMediaId },
+                },
+              }
+            : g
+        )
+      );
+      setVariantRows((prev) =>
+        prev.map((r) =>
+          !r.imageId && r.attributeValueIds?.includes(valueId)
+            ? { ...r, image: payload.url, imageId: payload.useMediaId }
+            : r
+        )
+      );
+      toast.success("Swatch image set & auto-linked to matching variants.");
     }
     setIsMediaModalOpen(false);
+  };
+
+  const handleClearSwatchImage = (attrId: string, valueId: string) => {
+    setSelectedAttributeGroups((prev) =>
+      prev.map((g) => {
+        if (g.attributeId !== attrId) return g;
+        const nextSwatches = { ...g.swatchImages };
+        delete nextSwatches[valueId];
+        return { ...g, swatchImages: nextSwatches };
+      })
+    );
+  };
+
+  const handleApplySwatchesToMatchingVariants = (group: SelectedAttrGroup) => {
+    const entries = Object.entries(group.swatchImages);
+    if (entries.length === 0) {
+      toast.info("Set at least one option swatch image first.");
+      return;
+    }
+    let updatedCount = 0;
+    setVariantRows((prev) =>
+      prev.map((r) => {
+        const matchedEntry = entries.find(([valId]) =>
+          r.attributeValueIds?.includes(valId)
+        );
+        if (!matchedEntry) return r;
+        updatedCount++;
+        return {
+          ...r,
+          image: matchedEntry[1].url,
+          imageId: matchedEntry[1].imageId,
+        };
+      })
+    );
+    toast.success(`Synced swatch images to ${updatedCount} matching variant rows.`);
   };
 
   // Remove Gallery Image
@@ -338,6 +418,7 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
         attributeName: matched.name,
         type: matched.type,
         selectedValues: matched.values.map((v) => v.id), // Default to selecting all
+        swatchImages: {},
       },
     ]);
   };
@@ -398,10 +479,22 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
         sku.trim() ||
         `${name.slice(0, 4).toUpperCase().replace(/[^A-Z]/g, "PRD")}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
+      // Build swatch lookup across active attribute groups
+      const swatchLookup = new Map<string, SwatchImageSelection>();
+      for (const g of validGroups) {
+        for (const [valId, swatch] of Object.entries(g.swatchImages)) {
+          swatchLookup.set(valId, swatch);
+        }
+      }
+
       // Map generated combinations into variant rows
       const rows: IProductVariantInput[] = res.variants.map((v, i) => {
         // If an existing row had the same title, preserve price & stock
         const existingRow = variantRows.find((r) => r.title === v.title);
+        const inheritedSwatch =
+          v.attributeValueIds
+            ?.map((id) => swatchLookup.get(id))
+            .find((s): s is SwatchImageSelection => Boolean(s)) ?? null;
 
         return {
           id: existingRow?.id,
@@ -412,8 +505,8 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
           costPrice: existingRow?.costPrice ?? (typeof costPrice === "number" ? costPrice : null),
           stock: existingRow?.stock ?? (typeof stock === "number" ? stock : 0),
           lowStockThreshold: existingRow?.lowStockThreshold ?? (typeof lowStockThreshold === "number" ? lowStockThreshold : 5),
-          image: existingRow?.image || null,
-          imageId: existingRow?.imageId || null,
+          image: existingRow?.image || inheritedSwatch?.url || null,
+          imageId: existingRow?.imageId || inheritedSwatch?.imageId || null,
           barcode: existingRow?.barcode || null,
           weightKg: existingRow?.weightKg ?? (typeof weightKg === "number" ? weightKg : null),
           dimensions: existingRow?.dimensions ?? (
@@ -592,6 +685,15 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
               attributeId: g.attributeId,
               isVariation: true,
               values: g.selectedValues,
+              swatchImages:
+                Object.keys(g.swatchImages).length > 0
+                  ? Object.fromEntries(
+                      Object.entries(g.swatchImages).map(([valId, info]) => [
+                        valId,
+                        info.imageId,
+                      ])
+                    )
+                  : undefined,
             }))
           : [];
 
@@ -1390,6 +1492,9 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
                         <div className="flex flex-wrap gap-2 pt-1">
                           {valuesList.map((val) => {
                             const isChecked = group.selectedValues.includes(val.id);
+                            const swatchThumb =
+                              group.swatchImages[val.id]?.url || val.image?.media?.url;
+
                             return (
                               <button
                                 key={val.id}
@@ -1401,18 +1506,133 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
                                     : "bg-background text-muted-foreground border-border hover:border-foreground/30 hover:text-foreground"
                                 }`}
                               >
-                                {group.type === "COLOR" && val.colorCode && (
+                                {swatchThumb ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={swatchThumb}
+                                    alt={val.value}
+                                    className="h-3.5 w-3.5 rounded-xs object-cover shrink-0 border border-white/30"
+                                  />
+                                ) : (group.type === "COLOR" || group.type === "IMAGE_SWATCH") && val.colorCode ? (
                                   <span
                                     className="h-2.5 w-2.5 rounded-full border border-white/30 shrink-0"
                                     style={{ backgroundColor: val.colorCode }}
                                   />
-                                )}
+                                ) : null}
                                 <span>{val.value}</span>
                                 {isChecked && <Check className="h-3 w-3 stroke-3" />}
                               </button>
                             );
                           })}
                         </div>
+
+                        {/* Product-Specific Swatch Image Overrides (ideal for Printed / Multi-Color / Shades) */}
+                        {isVisualSwatchAttribute(group.type, group.attributeName) &&
+                          group.selectedValues.length > 0 && (
+                            <div className="pt-3 mt-2 border-t border-border/70 space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                  <p className="text-[11px] font-bold text-foreground">
+                                    Option Swatch Photos (Recommended for Prints / Multi-Color / Shades)
+                                  </p>
+                                  <p className="text-[10px] text-muted-foreground">
+                                    Upload this product&apos;s photo for each option so customers see real product thumbnails instead of a flat color dot.
+                                  </p>
+                                </div>
+                                {variantRows.length > 0 &&
+                                  Object.keys(group.swatchImages).length > 0 && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() => handleApplySwatchesToMatchingVariants(group)}
+                                      className="h-7 text-[10px] px-2.5 shrink-0"
+                                    >
+                                      Apply Swatches to Variants
+                                    </Button>
+                                  )}
+                              </div>
+
+                              <div className="flex flex-wrap gap-2.5">
+                                {group.selectedValues.map((valId) => {
+                                  const valObj = valuesList.find((v) => v.id === valId);
+                                  if (!valObj) return null;
+                                  const override = group.swatchImages[valId];
+                                  const globalUrl = valObj.image?.media?.url;
+                                  const displayThumb = override?.url || globalUrl;
+
+                                  return (
+                                    <div
+                                      key={valId}
+                                      className="flex items-center gap-2 rounded-lg border border-border bg-card p-1.5 pr-2.5"
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setMediaTarget({
+                                            swatchAttrId: group.attributeId,
+                                            valueId: valId,
+                                          });
+                                          setIsMediaModalOpen(true);
+                                        }}
+                                        className="relative h-10 w-10 rounded-md border border-dashed border-border bg-muted/40 flex items-center justify-center overflow-hidden hover:border-brand transition shrink-0 cursor-pointer"
+                                        title={`Select product photo for ${valObj.value}`}
+                                      >
+                                        {displayThumb ? (
+                                          // eslint-disable-next-line @next/next/no-img-element
+                                          <img
+                                            src={displayThumb}
+                                            alt={valObj.value}
+                                            className="h-full w-full object-contain"
+                                          />
+                                        ) : valObj.colorCode ? (
+                                          <span
+                                            className="h-5 w-5 rounded-full border border-slate-300"
+                                            style={{ backgroundColor: valObj.colorCode }}
+                                          />
+                                        ) : (
+                                          <Upload className="h-3.5 w-3.5 text-muted-foreground" />
+                                        )}
+                                      </button>
+
+                                      <div className="min-w-0">
+                                        <p className="text-[11px] font-semibold text-foreground max-w-28 truncate">
+                                          {valObj.value}
+                                        </p>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setMediaTarget({
+                                              swatchAttrId: group.attributeId,
+                                              valueId: valId,
+                                            });
+                                            setIsMediaModalOpen(true);
+                                          }}
+                                          className="text-[10px] text-brand hover:underline font-medium cursor-pointer"
+                                        >
+                                          {override ? "Change photo" : "Set photo"}
+                                        </button>
+                                      </div>
+
+                                      {override && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleClearSwatchImage(group.attributeId, valId)
+                                          }
+                                          className="p-0.5 text-muted-foreground hover:text-rose-500 cursor-pointer"
+                                          title="Remove custom swatch photo"
+                                          aria-label={`Remove swatch photo for ${valObj.value}`}
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
                       </div>
                     );
                   })}
@@ -2306,6 +2526,8 @@ export function ProductForm({ initialData, isEdit = false, backUrl = "/admin/pro
             ? "Select Primary Product Image"
             : mediaTarget === "gallery"
             ? "Add to Product Gallery"
+            : typeof mediaTarget === "object" && "swatchAttrId" in mediaTarget
+            ? "Select Option Swatch Photo"
             : "Select Variant Thumbnail"
         }
       />

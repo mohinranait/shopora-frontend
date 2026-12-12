@@ -16,7 +16,7 @@ export function LandingFooter() {
             </span>
           </Link>
           <p className="text-xs text-slate-400">
-            © {new Date().getFullYear()} Shopora Marketplace. Cash on Delivery across Bangladesh.
+            © 2026 Shopora Marketplace. Cash on Delivery across Bangladesh.
           </p>
         </div>
 

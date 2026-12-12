@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Loader2,
   Search,
+  Image as ImageIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -62,9 +63,10 @@ import {
   useDeleteAttributeValueMutation,
 } from "@/redux";
 import { getApiErrorMessage } from "@/services/api";
-import { IAttribute, IAttributeValue, AttributeDisplayType } from "@/types";
+import { IAttribute, IAttributeValue, AttributeDisplayType, ImageValue } from "@/types";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ImageUploadField } from "@/components/media/ImageUploadField";
 
 export default function AdminAttributesPage() {
   const { data: attributes = [], isLoading: loading, isFetching, refetch } = useGetAttributesQuery(true);
@@ -95,7 +97,8 @@ export default function AdminAttributesPage() {
   const [valueModalMode, setValueModalMode] = useState<"create" | "edit">("create");
   const [editingValue, setEditingValue] = useState<IAttributeValue | null>(null);
   const [valueFormText, setValueFormText] = useState("");
-  const [valueFormColor, setValueFormColor] = useState("#000000");
+  const [valueFormColor, setValueFormColor] = useState("");
+  const [valueFormImage, setValueFormImage] = useState<ImageValue | null>(null);
   const [valueFormDisplayOrder, setValueFormDisplayOrder] = useState<number>(0);
   const [valueSubmitting, setValueSubmitting] = useState(false);
 
@@ -166,7 +169,6 @@ export default function AdminAttributesPage() {
               .map((val, idx) => ({
                 value: val,
                 displayOrder: idx,
-                colorCode: attrFormType === "COLOR" ? "#111827" : undefined,
               }))
           : [];
 
@@ -249,7 +251,8 @@ export default function AdminAttributesPage() {
     setValueModalMode("create");
     setEditingValue(null);
     setValueFormText("");
-    setValueFormColor(selectedAttribute.type === "COLOR" ? "#2563EB" : "");
+    setValueFormColor("");
+    setValueFormImage(null);
     setValueFormDisplayOrder(selectedAttribute.values?.length || 0);
     setIsValueModalOpen(true);
   };
@@ -259,7 +262,17 @@ export default function AdminAttributesPage() {
     setValueModalMode("edit");
     setEditingValue(val);
     setValueFormText(val.value);
-    setValueFormColor(val.colorCode || "#000000");
+    setValueFormColor(val.colorCode || "");
+    const existingImgUrl = val.image?.media?.url;
+    setValueFormImage(
+      existingImgUrl
+        ? {
+            url: existingImgUrl,
+            useMediaId: val.imageId ?? val.image?.id ?? null,
+            alt: val.image?.alt ?? val.value,
+          }
+        : null
+    );
     setValueFormDisplayOrder(val.displayOrder);
     setIsValueModalOpen(true);
   };
@@ -273,6 +286,15 @@ export default function AdminAttributesPage() {
       return;
     }
 
+    const supportsVisualSwatch =
+      selectedAttribute.type === "COLOR" || selectedAttribute.type === "IMAGE_SWATCH";
+    const resolvedColorCode = supportsVisualSwatch
+      ? valueFormColor.trim() || null
+      : undefined;
+    const resolvedImageId = supportsVisualSwatch
+      ? valueFormImage?.useMediaId ?? null
+      : undefined;
+
     try {
       setValueSubmitting(true);
 
@@ -281,7 +303,8 @@ export default function AdminAttributesPage() {
           attributeId: selectedAttribute.id,
           body: {
             value: valueFormText.trim(),
-            colorCode: selectedAttribute.type === "COLOR" ? valueFormColor : undefined,
+            colorCode: resolvedColorCode,
+            imageId: resolvedImageId,
             displayOrder: valueFormDisplayOrder,
           },
         }).unwrap();
@@ -293,7 +316,8 @@ export default function AdminAttributesPage() {
           valueId: editingValue.id,
           body: {
             value: valueFormText.trim(),
-            colorCode: selectedAttribute.type === "COLOR" ? valueFormColor : undefined,
+            colorCode: resolvedColorCode,
+            imageId: resolvedImageId,
             displayOrder: valueFormDisplayOrder,
           },
         }).unwrap();
@@ -318,6 +342,13 @@ export default function AdminAttributesPage() {
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-500/10 text-pink-400 border border-pink-500/20">
             <Palette className="h-3 w-3" />
             <span>Color Swatch</span>
+          </span>
+        );
+      case "IMAGE_SWATCH":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <ImageIcon className="h-3 w-3" />
+            <span>Image Swatch</span>
           </span>
         );
       case "BUTTON":
@@ -532,20 +563,30 @@ export default function AdminAttributesPage() {
                     {/* Value Preview Pills */}
                     {attr.values && attr.values.length > 0 && (
                       <div className="mt-2.5 pt-2 border-t border-border flex flex-wrap gap-1">
-                        {attr.values.slice(0, 5).map((val) => (
-                          <span
-                            key={val.id}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] bg-muted text-muted-foreground border border-border font-mono"
-                          >
-                            {attr.type === "COLOR" && val.colorCode && (
-                              <span
-                                className="h-2 w-2 rounded-full border border-white/20 shrink-0"
-                                style={{ backgroundColor: val.colorCode }}
-                              />
-                            )}
-                            <span>{val.value}</span>
-                          </span>
-                        ))}
+                        {attr.values.slice(0, 5).map((val) => {
+                          const swatchUrl = val.image?.media?.url;
+                          return (
+                            <span
+                              key={val.id}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] bg-muted text-muted-foreground border border-border font-mono"
+                            >
+                              {swatchUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={swatchUrl}
+                                  alt={val.value}
+                                  className="h-3 w-3 rounded-xs object-cover shrink-0"
+                                />
+                              ) : (attr.type === "COLOR" || attr.type === "IMAGE_SWATCH") && val.colorCode ? (
+                                <span
+                                  className="h-2 w-2 rounded-full border border-white/20 shrink-0"
+                                  style={{ backgroundColor: val.colorCode }}
+                                />
+                              ) : null}
+                              <span>{val.value}</span>
+                            </span>
+                          );
+                        })}
                         {attr.values.length > 5 && (
                           <span className="text-[10px] text-muted-foreground self-center pl-1 font-medium">
                             +{attr.values.length - 5} more
@@ -618,36 +659,56 @@ export default function AdminAttributesPage() {
                         <TableRow className="border-border hover:bg-transparent">
                           <TableHead className="py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Order</TableHead>
                           <TableHead className="py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Value Name</TableHead>
-                          {selectedAttribute.type === "COLOR" && (
+                          {(selectedAttribute.type === "COLOR" || selectedAttribute.type === "IMAGE_SWATCH") && (
                             <TableHead className="py-2.5 px-3 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Swatch / Code</TableHead>
                           )}
                           <TableHead className="py-2.5 px-3 text-right text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody className="divide-y divide-border bg-card">
-                        {selectedAttribute.values.map((val, idx) => (
-                          <TableRow key={val.id} className="border-border hover:bg-muted/40 transition">
-                            <TableCell className="py-2.5 px-3 font-mono text-muted-foreground text-[11px]">
-                              #{val.displayOrder !== undefined ? val.displayOrder : idx + 1}
-                            </TableCell>
-                            <TableCell className="py-2.5 px-3 font-medium text-foreground">
-                              <span className="font-semibold text-foreground">{val.value}</span>
-                            </TableCell>
-                            {selectedAttribute.type === "COLOR" && (
-                              <TableCell className="py-2.5 px-3">
-                                {val.colorCode ? (
-                                  <div className="inline-flex items-center gap-2 px-2 py-1 rounded-md bg-muted/60 border border-border font-mono text-[11px] text-foreground">
-                                    <span
-                                      className="h-3.5 w-3.5 rounded-full border border-white/20 shrink-0"
-                                      style={{ backgroundColor: val.colorCode }}
-                                    />
-                                    <span>{val.colorCode}</span>
-                                  </div>
-                                ) : (
-                                  <span className="text-[11px] text-muted-foreground italic">None</span>
-                                )}
+                        {selectedAttribute.values.map((val, idx) => {
+                          const swatchUrl = val.image?.media?.url;
+                          const isVisualAttr =
+                            selectedAttribute.type === "COLOR" ||
+                            selectedAttribute.type === "IMAGE_SWATCH";
+
+                          return (
+                            <TableRow key={val.id} className="border-border hover:bg-muted/40 transition">
+                              <TableCell className="py-2.5 px-3 font-mono text-muted-foreground text-[11px]">
+                                #{val.displayOrder !== undefined ? val.displayOrder : idx + 1}
                               </TableCell>
-                            )}
+                              <TableCell className="py-2.5 px-3 font-medium text-foreground">
+                                <span className="font-semibold text-foreground">{val.value}</span>
+                              </TableCell>
+                              {isVisualAttr && (
+                                <TableCell className="py-2.5 px-3">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {swatchUrl && (
+                                      <div className="h-7 w-7 rounded border border-border bg-white overflow-hidden shrink-0">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                          src={swatchUrl}
+                                          alt={val.value}
+                                          className="h-full w-full object-contain"
+                                        />
+                                      </div>
+                                    )}
+                                    {val.colorCode ? (
+                                      <div className="inline-flex items-center gap-2 px-2 py-1 rounded-md bg-muted/60 border border-border font-mono text-[11px] text-foreground">
+                                        <span
+                                          className="h-3.5 w-3.5 rounded-full border border-white/20 shrink-0"
+                                          style={{ backgroundColor: val.colorCode }}
+                                        />
+                                        <span>{val.colorCode}</span>
+                                      </div>
+                                    ) : !swatchUrl ? (
+                                      <span className="text-[11px] text-muted-foreground italic">
+                                        Per-product variant photo
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </TableCell>
+                              )}
                             <TableCell className="py-2.5 px-3 text-right">
                               <div className="inline-flex items-center gap-1">
                                 <Button
@@ -673,7 +734,8 @@ export default function AdminAttributesPage() {
                               </div>
                             </TableCell>
                           </TableRow>
-                        ))}
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </div>
@@ -745,7 +807,9 @@ export default function AdminAttributesPage() {
                       : attrFormType === "BUTTON"
                       ? "Button Pills (Sizes, RAM, Storage)"
                       : attrFormType === "COLOR"
-                      ? "Color Swatch (Visual Color Circles)"
+                      ? "Color / Photo Swatch (Solids & Variant Photos)"
+                      : attrFormType === "IMAGE_SWATCH"
+                      ? "Image Swatch (Prints, Patterns, Shades)"
                       : attrFormType === "RADIO"
                       ? "Radio List"
                       : "Text Field (Custom Spec)"}
@@ -754,7 +818,8 @@ export default function AdminAttributesPage() {
                 <SelectContent>
                   <SelectItem value="SELECT">Dropdown Select (Standard)</SelectItem>
                   <SelectItem value="BUTTON">Button Pills (Sizes, RAM, Storage)</SelectItem>
-                  <SelectItem value="COLOR">Color Swatch (Visual Color Circles)</SelectItem>
+                  <SelectItem value="COLOR">Color / Photo Swatch (Solids & Variant Photos)</SelectItem>
+                  <SelectItem value="IMAGE_SWATCH">Image Swatch (Prints, Patterns, Shades)</SelectItem>
                   <SelectItem value="RADIO">Radio List</SelectItem>
                   <SelectItem value="TEXT">Text Field (Custom Spec)</SelectItem>
                 </SelectContent>
@@ -877,26 +942,52 @@ export default function AdminAttributesPage() {
               />
             </div>
 
-            {/* Color Code Picker (if COLOR type) */}
-            {selectedAttribute?.type === "COLOR" && (
-              <div className="space-y-1.5">
-                <Label htmlFor="val-color">Hex Color Code Swatch</Label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    id="val-color"
-                    value={valueFormColor}
-                    onChange={(e) => setValueFormColor(e.target.value)}
-                    className="h-9 w-12 rounded border border-border bg-card p-1 cursor-pointer"
-                  />
-                  <Input
-                    type="text"
-                    placeholder="#000000"
-                    value={valueFormColor}
-                    onChange={(e) => setValueFormColor(e.target.value)}
-                    className="flex-1 font-mono uppercase"
-                  />
+            {/* Optional Hex Color & Default Swatch Image (if COLOR or IMAGE_SWATCH type) */}
+            {(selectedAttribute?.type === "COLOR" ||
+              selectedAttribute?.type === "IMAGE_SWATCH") && (
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="val-color">Hex Color Code (Optional)</Label>
+                    {valueFormColor && (
+                      <button
+                        type="button"
+                        onClick={() => setValueFormColor("")}
+                        className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                        <span>Clear color</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      id="val-color"
+                      value={valueFormColor || "#000000"}
+                      onChange={(e) => setValueFormColor(e.target.value)}
+                      className="h-9 w-12 rounded border border-border bg-card p-1 cursor-pointer"
+                    />
+                    <Input
+                      type="text"
+                      placeholder="Leave empty for multi-color / print"
+                      value={valueFormColor}
+                      onChange={(e) => setValueFormColor(e.target.value)}
+                      className="flex-1 font-mono"
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Leave empty for prints/multi-color options—product or variant images will be used automatically.
+                  </p>
                 </div>
+
+                <ImageUploadField
+                  label="Default Swatch Image (Optional)"
+                  value={valueFormImage}
+                  onChange={setValueFormImage}
+                  helperText="Optional default swatch icon. Individual products can override with their own photo."
+                  modalTitle="Select Default Swatch Image"
+                />
               </div>
             )}
 
