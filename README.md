@@ -1,36 +1,102 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Shopora Frontend
 
-## Getting Started
+The web app for Shopora, a multi-vendor marketplace where the platform and independent sellers sell in one store.
 
-First, run the development server:
+**Live:** [shopora-flame.vercel.app](https://shopora-flame.vercel.app) · **API:** [shopora-server](https://github.com/mohinranait/shopora-server)
+
+![Shopora product listing with category, price and brand filters](docs/products.jpg)
+
+## Features
+
+**Customers**
+
+- Product search, filters and variants
+- Seller stores, wishlist and cart
+- Guest checkout with cash on delivery, and order tracking
+- Account dashboard and order history
+
+**Sellers**
+
+- Registration, then approval by an admin
+- Product and order management
+- Wallet with available balance, held earnings and payout requests
+- Store settings and notifications
+
+**Admins**
+
+- Sales dashboard
+- Product, category, brand, attribute and slider management
+- Seller applications, customers, orders and payouts
+- Site, payment and tracking settings
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Interface | Tailwind CSS 4, shadcn/ui, Recharts, Embla Carousel |
+| State and data | Redux Toolkit, RTK Query |
+| Forms | React Hook Form, Zod |
+| Hosting | Vercel |
+
+## Run it locally
+
+You need Node.js 24 and a running [Shopora API](https://github.com/mohinranait/shopora-server).
+
+```bash
+git clone https://github.com/mohinranait/shopora-frontend.git
+cd shopora-frontend
+npm install
+```
+
+Create `.env.local`:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
+```
+
+Start the app:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Area | Address |
+|---|---|
+| Store | `/` |
+| Seller login | `/seller/login` |
+| Admin login | `/admin-login` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the development server |
+| `npm run build` | Builds for production |
+| `npm start` | Runs the production build |
+| `npm run lint` | Runs ESLint |
 
-To learn more about Next.js, take a look at the following resources:
+## Project structure
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```text
+src/
+├── app/
+│   ├── (root)/       Store, cart, checkout and customer pages
+│   ├── (seller)/     Seller dashboard
+│   ├── (admin)/      Admin panel
+│   └── (landing)/    Campaign pages
+├── components/       Interface components, grouped by feature
+├── context/          Login, cart and theme state
+├── lib/              Cart, product, session and tracking helpers
+├── redux/            Store and RTK Query API
+├── types/            Shared TypeScript types
+└── middleware.ts     Redirects visitors who are not logged in
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The middleware only handles redirects. The API checks the token and role on every protected request.
 
-## Deploy on Vercel
+## Author
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Md. Ebrahim** · [Portfolio](https://ebrahim-delta.vercel.app) · [GitHub](https://github.com/mohinranait) · [LinkedIn](https://www.linkedin.com/in/mohinrana/)
